@@ -1,3 +1,4 @@
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -56,3 +57,20 @@ $('load').onclick=()=>{try{s={...defaults,...JSON.parse(localStorage.getItem('su
 $('photo').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.href=renderer.domElement.toDataURL('image/png');a.download='superspec.png';a.click()};
 $('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stage').requestFullscreen)$('stage').requestFullscreen().catch(()=>alert('Plein écran indisponible.'))};
 function resize(){const {clientWidth:w,clientHeight:h}=$('stage');renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe($('stage'));resize();apply();sync();$('status').remove();renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+let real=null, mapped=[], original=new Map();
+const path='./assets/models/peugeot/206/peugeot_206.glb';
+const panel=document.createElement('div');panel.className='notice';panel.style.marginTop='12px';
+const picker=document.createElement('input');picker.type='file';picker.accept='.glb';picker.setAttribute('aria-label','Importer la Peugeot 206');picker.style.maxWidth='100%';
+const info=document.createElement('p');panel.append('Importer le fichier Peugeot 206 GLB : ',picker,info);document.querySelector('.left').append(panel);
+function applyReal(){if(!real)return;for(const {m,kind} of mapped){const o=original.get(m);m.color.copy(o.color);m.roughness=o.roughness;m.metalness=o.metalness;if(comparing)continue;if(kind==='paint'){m.color.set(s.paint);m.roughness={metal:.24,gloss:.16,matte:.83,satin:.46}[s.finish];m.metalness=s.finish==='metal'?.65:.12;}if(kind==='wheel')m.color.set(s.wheel);if(kind==='seat'){m.color.set(s.interior);m.roughness=s.material==='cuir'?.42:.95;}}}
+const applyDemo=apply;apply=function(){applyDemo();applyReal()};
+async function loadReal(url){try{info.textContent='Chargement…';const gltf=await new GLTFLoader().loadAsync(url);const model=gltf.scene;const holder=new T.Group();holder.add(model);const initial=new T.Box3().setFromObject(holder).getSize(new T.Vector3());if(initial.z>initial.x)model.rotation.y+=Math.PI/2;holder.updateMatrixWorld(true);const b=new T.Box3().setFromObject(holder),size=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3());const scale=3.95/Math.max(size.x,size.z);if(!Number.isFinite(scale))throw Error('Modèle vide');holder.scale.setScalar(scale);holder.position.set(-c.x*scale,-b.min.y*scale,-c.z*scale);
+const next=[], originals=new Map();model.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of [].concat(o.material)){if(!m?.color||originals.has(m))continue;const n=m.name.toLowerCase();const kind=n.includes('remapelegybody1.001')?'paint':n.includes('frontcolor')?'wheel':n.includes('206_sedy')?'seat':null;if(kind){next.push({m,kind});originals.set(m,{color:m.color.clone(),roughness:m.roughness,metalness:m.metalness})}}});
+if(real){scene.remove(real);const gs=new Set(),ms=new Set();real.traverse(o=>{if(o.isMesh){gs.add(o.geometry);[].concat(o.material).forEach(m=>ms.add(m))}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());}
+real=holder;mapped=next;original=originals;scene.add(real);car.visible=false;document.querySelector('.tag').textContent='Peugeot 206 · Alvier';document.querySelector('.panel h1').textContent='Peugeot 206';document.querySelector('.panel h1 + p').textContent='Modèle 3D Alvier — personnalisation expérimentale.';
+const notice=document.querySelector('.notice');notice.textContent='Modèle Alvier, CC BY 4.0. Correspondances de matériaux à valider visuellement. ';const credit=document.createElement('a');credit.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';credit.textContent='Source';credit.target='_blank';credit.rel='noopener';notice.append(credit);
+for(const d of document.querySelectorAll('#options details'))d.hidden=!['Couleurs extérieures','Jantes et pneumatiques','Couleurs et matières intérieures','Environnement'].includes(d.querySelector('summary').textContent);
+for(const label of ['Style de jantes','Épaisseur du pneu','Hauteur de caisse']){const el=document.querySelector('[aria-label="'+label+'"]');if(el)el.closest('.field').hidden=true;}
+$('search').disabled=true;$('night').disabled=true;applyReal();info.textContent='Modèle chargé : '+mapped.length+' matériaux candidats.';}catch(e){info.textContent='Impossible de charger le modèle. Le prototype reste disponible.';console.error(e)}}
+picker.onchange=async()=>{const f=picker.files[0];if(!f)return;const u=URL.createObjectURL(f);try{await loadReal(u)}finally{URL.revokeObjectURL(u)}};
+fetch(path,{method:'HEAD'}).then(r=>{if(r.ok)loadReal(path);else info.textContent='Importer le GLB pour tester le modèle avant publication.'}).catch(()=>{info.textContent='Importer le GLB pour tester le modèle.'});
