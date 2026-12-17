@@ -1,4 +1,4 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.6.0';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.1';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
@@ -126,7 +126,7 @@ for(const [v,label] of [['architecture','Cour architecturale'],['studio','Studio
 sceneButton.onclick=()=>{sceneMenu.hidden=!sceneMenu.hidden;sceneButton.setAttribute('aria-expanded',String(!sceneMenu.hidden))};$('night').hidden=true;
 
 function updatePhotoControls(){
- const isPhoto=!orbit&&photoAvailable(active);photo.hidden=orbit||!isPhoto;stage.style.background=(!orbit&&!isPhoto)?'#eee':'';$('compare').disabled=!isPhoto;$('photo').disabled=!orbit&&!isPhoto;
+ document.querySelector('.panel h1').textContent='Peugeot 206';document.querySelector('.panel h1 + p').textContent=orbit?'Vue 360° — modèle 3D de démonstration':'1.4 i 75 ch XT · cinq portes · configurateur photo';const isPhoto=!orbit&&photoAvailable(active);photo.hidden=orbit||!isPhoto;stage.style.background=(!orbit&&!isPhoto)?'#eee':'';$('compare').disabled=!isPhoto;$('photo').disabled=!orbit&&!isPhoto;
  const badge=document.querySelector('.tag');
  if(isPhoto)badge.textContent='Peugeot 206 · cinq portes · photo';
  else if(orbit&&real)badge.textContent='360° · modèle tuning distinct';
@@ -144,4 +144,4 @@ function updatePhotoControls(){
  else if(real){note.textContent='Modèle 3D Alvier — CC BY 4.0. ';const link=document.createElement('a');link.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';link.textContent='Source du modèle';note.append(link);}
  const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=!orbit;
 }
-loadPhotos().then(count=>{if(count&&!photoAvailable(active))active=Object.keys(poses).find(photoAvailable);refreshGallery();updatePhotoControls()});
+loadPhotos().then(count=>{if(count&&!photoAvailable(active))active=Object.keys(poses).find(photoAvailable);refreshGallery();updatePhotoControls();console.info('SuperSpec photos:',count,'/ 10');});
