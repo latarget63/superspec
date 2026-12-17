@@ -1,11 +1,11 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL,blueReferenceCount} from './photo-config.js?v=0.9.7';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL,blueReferenceCount,garageAvailable} from './photo-config.js?v=0.9.9';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const $=id=>document.getElementById(id);
-const defaults={paint:'#315c91',finish:'metal',realism:100,clearcoatPhoto:80,wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#263b60',material:'tissu'};
+const defaults={photoBackground:'garage',paint:'#315c91',finish:'metal',realism:100,clearcoatPhoto:80,wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#263b60',material:'tissu'};
 let s={...defaults}, comparing=false, night=false;
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(36,1,.1,100);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
@@ -42,7 +42,7 @@ const groups=[
 ];
 const packs={Origine:{...defaults},Sport:{paint:'#ad2434',rim:'8',ride:-.07,spoiler:true,interior:'#202124'},Luxe:{paint:'#315d46',rim:'12',wheel:'#c3c0b9',interior:'#a77955',material:'cuir'},'Black Edition':{paint:'#202124',wheel:'#202124',glass:.75,interior:'#202124'},'OEM+':{rim:'8',ride:-.04,wheel:'#b8bbc0'}};
 function apply(){const v=s;paint.color.set(v.paint);paint.roughness={metal:.24,gloss:.16,matte:.83,satin:.46}[v.finish];paint.metalness=v.finish==='metal'?.65:.12;paint.clearcoat=v.finish==='matte'?0:1;rim.color.set(v.wheel);trim.color.set(v.trim);glass.opacity=1-v.glass;seat.color.set(v.interior);seat.roughness=v.material==='cuir'?.42:.95;lamp.color.set(v.lamp);lamp.emissive.set(night?v.lamp:0x000000);lamp.emissiveIntensity=night?1.8:0;tail.emissive.set(night?0x960b19:0);tail.emissiveIntensity=night?.8:0;wing.visible=v.spoiler;body.position.y=v.ride;for(const {w,tyre} of wheels){tyre.scale.setScalar((.255+v.tyre)/.355);w.position.y=.255+v.tyre}rebuildSpokes(Number(v.rim));studio.setScene(v.scene,night);}
-function set(k,v){if(s[k]===v)return;previous={...s};s[k]=v;if(k==='scene')galleryDirty=true;comparing=false;$('compare').setAttribute('aria-pressed','false');apply();sync()}
+function set(k,v){if(s[k]===v)return;previous={...s};s[k]=v;if(k==='scene'||k==='photoBackground')galleryDirty=true;comparing=false;$('compare').setAttribute('aria-pressed','false');apply();sync()}
 const controlsByKey={};const root=$('options');
 function addGroup(name){let d=document.createElement('details');let h=document.createElement('summary');h.textContent=name;d.append(h);root.append(d);return d}
 for(const [name,fields] of groups){const d=addGroup(name);d.open=name==='Couleurs extérieures';for(const [k,label,type,values] of fields){const field=document.createElement('div');field.className='field';const title=document.createElement('div');title.textContent=label;field.append(title);d.append(field);if(type==='color'){const row=document.createElement('div');row.className='options';field.append(row);const buttons=values.map(c=>{let b=document.createElement('button');b.className='swatch';b.style.backgroundColor=c;b.title=c;b.setAttribute('aria-label',label+' '+c);b.onclick=()=>set(k,c);row.append(b);return [c,b]});const input=document.createElement('input');input.type='color';input.setAttribute('aria-label',label+' personnalisée');input.oninput=()=>set(k,input.value);row.append(input);const readout=document.createElement('span');readout.className='color-readout';field.append(readout);const names={'#315c91':'Bleu acier','#efefef':'Blanc minéral','#202124':'Noir graphite','#ad2434':'Rouge rubis','#315d46':'Vert forêt','#a8a9ae':'Gris argent','#c9a15b':'Champagne'};controlsByKey[k]=()=>{input.value=s[k];readout.textContent=(names[s[k]]||'Teinte personnalisée')+' · '+s[k].toUpperCase();buttons.forEach(([c,b])=>{b.title=names[c]||c;b.setAttribute('aria-pressed',String(c===s[k]))})};}else{const input=document.createElement(type==='select'?'select':'input');input.setAttribute('aria-label',label);if(type==='select'){for(const [v,t] of values){const o=document.createElement('option');o.value=v;o.textContent=t;input.append(o)}}else{input.type=type==='check'?'checkbox':'range';if(type==='range'){[input.min,input.max,input.step]=values}}input.oninput=()=>set(k,type==='range'?Number(input.value):type==='check'?input.checked:input.value);field.append(input);controlsByKey[k]=()=>{if(type==='check')input.checked=s[k];else input.value=s[k]}}}}
@@ -138,7 +138,7 @@ function updateButtons(){for(const [id,{b}] of Object.entries(buttons)){b.setAtt
 function place(id){photo.style.objectFit=before.style.objectFit=id==='rear'?'contain':'';const [,p,t,f]=poses[id];camera.position.set(...p);camera.fov=f;camera.near=.025;camera.updateProjectionMatrix();controls.target.set(...t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(!interior.has(id)&&id!=='wheel'){const key=id+':'+camera.aspect.toFixed(3);let cached=poseCache.get(key);if(!cached){fitCamera(T,camera,controls.target,vehiclePoints);cached=[camera.position.clone(),controls.target.clone()];poseCache.set(key,cached);}else{camera.position.copy(cached[0]);controls.target.copy(cached[1]);camera.lookAt(controls.target);camera.updateMatrixWorld(true);}}}
 function capture(){if(!orbit&&photoAvailable(active))return photoURL(active,s);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/webp',.94)}
 function refreshGallery(){galleryDirty=true;dirty=true;updateButtons()}
-function renderGallery(){for(const id of Object.keys(poses)){const {im,b}=buttons[id];const url=photoAvailable(id)?photoURL(id,defaults):null;if(url)im.src=url;else im.removeAttribute('src');b.hidden=!url;}galleryDirty=false;updateButtons();}
+function renderGallery(){for(const id of Object.keys(poses)){const {im,b}=buttons[id];const url=photoAvailable(id)?photoURL(id,{...defaults,photoBackground:s.photoBackground}):null;if(url)im.src=url;else im.removeAttribute('src');b.hidden=!url;}galleryDirty=false;updateButtons();}
 const oldApply=apply;apply=function(){oldApply();dirty=true;};
 function setSplit(v){split=v;photo.tabIndex=!v&&!orbit&&photoAvailable(active)?0:-1;before.hidden=!v;divider.hidden=!v;slider.hidden=!v;labels.hidden=!v;$('compare').setAttribute('aria-pressed',String(v));dirty=true;}
 function setOrbit(v){orbit=v;if(v){setSplit(false);if(interior.has(active)||active==='wheel')active='three';place(active);controls.update()}controls.enabled=v;photo.hidden=v;renderer.domElement.style.visibility=v?'visible':'hidden';$('orbit').setAttribute('aria-pressed',String(v));$('viewHelp').textContent=v?'Glisser pour tourner · molette pour zoomer':'Choisissez une vue · les modifications s’appliquent en direct';dirty=true;updateButtons();updatePhotoControls()}
@@ -155,7 +155,11 @@ const toolbar=$('sceneActions');stage.append(toolbar);
 const sceneButton=document.createElement('button');sceneButton.textContent='Ajuster la scène';sceneButton.type='button';sceneButton.setAttribute('aria-expanded','false');toolbar.prepend(sceneButton);
 const sceneMenu=document.createElement('div');sceneMenu.className='scene-menu';sceneMenu.hidden=true;
 for(const [v,label] of [['architecture','Cour architecturale'],['studio','Studio clair'],['dark','Studio sombre'],['warm','Studio chaud']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{set('scene',v);sceneMenu.hidden=true;sceneButton.setAttribute('aria-expanded','false');};sceneMenu.append(b)}stage.append(sceneMenu);
-sceneButton.onclick=()=>{sceneMenu.hidden=!sceneMenu.hidden;sceneButton.setAttribute('aria-expanded',String(!sceneMenu.hidden))};$('night').hidden=true;
+const photoSceneMenu=document.createElement('div');photoSceneMenu.className='scene-menu';photoSceneMenu.hidden=true;
+for(const [v,label] of [['garage','Garage 3D'],['original','Décor original']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.background=v;b.onclick=()=>{set('photoBackground',v);photoSceneMenu.hidden=true;sceneButton.setAttribute('aria-expanded','false');updatePhotoControls();};photoSceneMenu.append(b)}stage.append(photoSceneMenu);
+sceneButton.onclick=()=>{const menu=orbit?sceneMenu:photoSceneMenu;const other=orbit?photoSceneMenu:sceneMenu;other.hidden=true;menu.hidden=!menu.hidden;sceneButton.setAttribute('aria-expanded',String(!menu.hidden));};/* old handler removed */
+//sceneButton.setAttribute('aria-expanded',String(!sceneMenu.hidden))};
+$('night').hidden=true;
 
 function updatePhotoControls(){
  document.querySelector('.panel h1').textContent='Peugeot 206';document.querySelector('.panel h1 + p').textContent=orbit?'Studio 3D · modèle de démonstration':'1.4 i · 75 ch · XT · 5 portes';const isPhoto=!orbit&&photoAvailable(active);photo.tabIndex=isPhoto&&!split?0:-1;photo.hidden=orbit||!isPhoto;stage.style.background=(!orbit&&!isPhoto)?'#eee':'';$('compare').disabled=!isPhoto;$('photo').disabled=!orbit&&!isPhoto;
@@ -174,6 +178,9 @@ function updatePhotoControls(){
  const note=document.querySelector('.panel .notice');
  if(isPhoto)note.textContent=photoPaintAvailable(active)?'Explorez les finitions sur les photographies du véhicule. Le studio 3D utilise un modèle distinct.':'Vue de référence · personnalisation indisponible.';
  else if(real){note.textContent='Modèle 3D Alvier — CC BY 4.0. ';const link=document.createElement('a');link.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';link.textContent='Source du modèle';note.append(link);}
- const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=!orbit;
+ sceneMenu.hidden=true;photoSceneMenu.hidden=true;sceneButton.setAttribute('aria-expanded','false');
+ sceneButton.disabled=!orbit&&(!isPhoto||interior.has(active)||!garageAvailable(active));
+ for(const b of photoSceneMenu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.background===(s.photoBackground||'garage')));
+ if(isPhoto&&!interior.has(active)){note.textContent=garageAvailable(active)?'Décor indépendant de la peinture · garage ou photographie originale.':'Décor original conservé · fichiers du garage non disponibles pour cette vue.';}
 }
 loadPhotos().then(count=>{if(count&&!photoAvailable(active))active=Object.keys(poses).find(photoAvailable);refreshGallery();updatePhotoControls();console.info('SuperSpec photos:',count,'/ 10');});
