@@ -1,0 +1,2 @@
+# Photo mode — experimental
+Upload the extracted contents of superspec-photos-v06.zip here (10 WebP views and 6 paint masks). Images are AI reconstructions based on owner-provided references, not verified original photographs. Four views are lower-resolution crops from the generated contact sheet. Paint masks are approximate. Rear straight and interior views are reference-only. The separate 360 model is a tuning variant; its options do not correspond to the photos. No original dealer photo should be published without appropriate rights.
