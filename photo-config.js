@@ -63,15 +63,6 @@ function refineRearMask(mask,source,w,h){
  let a=shape[i+3]/255;
  // Source colour rejects red lamp pixels even if their outline is slightly irregular.
  if(Y>275&&Y<870&&red>18)a*=clamp((40-red)/22);
- // Preserve actual badge pixels by a tightly bounded local luminance segmentation.
- // The paint behind the lettering is estimated from nearby rows, not a synthetic font.
- if(((X>=408&&X<=533&&Y>=686&&Y<=707)||(X>=1029&&X<=1088&&Y>=680&&Y<=703))){
- const stride=w*4,dy=Math.max(2,Math.round(13*h/1056));
- const u=i-dy*stride,v=i+dy*stride;
- const bg=(.2126*(s[u]+s[v])+.7152*(s[u+1]+s[v+1])+.0722*(s[u+2]+s[v+2]))/2;
- const delta=bg-l;
- a*=1-clamp((delta-9)/20);
- }
  // Dark seams remain natural; do not allow paint onto deep black boundaries.
  if(Y<530||X<320||X>1180)a*=clamp((l-24)/28);
  m[i]=Math.round(255*a);m[i+1]=m[i];m[i+2]=m[i];m[i+3]=255;
@@ -79,47 +70,28 @@ function refineRearMask(mask,source,w,h){
  return mask;
 }
 
-// Transfer real chrome lettering from the blue rear-three-quarter photograph.
-// Remove the old lettering from the paint source by interpolation across each small patch.
+// Hand-traced original chrome contours from magnified rear.webp crops (6x).
+// Preserve photographic reflections, never transplant or generate letter pixels.
 function prepareRearBadges(source,mask,w,h){
- const src=source.data,m=mask.data, donor=assets.get('rearThree');
- if(!donor||!donor.blue)return null;
  const layer=document.createElement('canvas');layer.width=w;layer.height=h;
- const ctx=layer.getContext('2d');const image=ctx.createImageData(w,h),out=image.data;
- const clamp=v=>Math.max(0,Math.min(1,v));
- // Donor coordinates correspond to the 1400x788 rear-three-quarter reference.
- const pairs=[
- {from:[745,399,854,423],to:[409,686,533,706]},
- {from:[1162,376,1202,398],to:[1030,681,1087,702]}
+ const ctx=layer.getContext('2d');ctx.scale(w/1408,h/1056);
+ const paths=[
+ [402,680,'M46 43 Q96 35 128 53 Q159 70 137 92 Q119 108 78 109 L78 132 L46 132 L46 76 L77 76 L77 91 Q112 94 118 76 Q111 59 46 58Z M151 48 L245 48 L241 64 L183 64 L181 79 L234 79 L234 94 L181 94 L181 113 L248 113 L248 136 L151 136Z M254 49 L282 49 L282 89 Q285 118 303 119 Q327 119 330 89 L330 49 L358 49 L358 92 Q355 139 305 140 Q256 139 253 95Z M461 51 L456 70 Q421 55 398 75 Q380 92 399 114 Q417 126 444 116 L444 101 L424 101 L424 85 L466 85 L466 130 Q426 150 390 132 Q356 115 366 82 Q383 43 428 47Z M475 50 L565 50 L565 66 L504 66 L504 82 L557 82 L557 98 L504 98 L504 119 L570 119 L570 139 L475 139Z M633 49 Q688 49 689 97 Q687 145 632 144 Q574 143 574 97 Q575 50 633 49Z M632 69 Q603 68 602 96 Q603 123 632 124 Q661 123 661 97 Q660 70 632 69Z M686 52 L785 52 L783 68 L751 68 L750 141 L720 141 L720 69 L685 69Z'],
+ [1024,675,'M65 80 Q84 48 124 50 Q158 51 149 79 Q141 98 103 123 L143 122 L139 139 L40 151 L43 137 Q123 87 126 72 Q116 63 75 84Z M213 49 Q253 39 260 74 Q262 113 225 136 Q180 158 155 132 Q139 111 164 80 Q182 57 213 49Z M215 68 Q190 75 178 98 Q165 124 190 128 Q220 124 237 95 Q250 64 215 68Z M366 33 L369 47 Q330 57 305 80 Q340 69 357 82 Q380 100 347 125 Q314 149 276 136 Q249 122 266 94 Q300 54 366 33Z M307 98 Q287 108 285 118 Q293 130 318 119 Q341 107 341 97 Q333 89 307 98Z']
  ];
- for(const {from,to} of pairs){
-  const [fx,fy,fr,fb]=from,[tx,ty,tr,tb]=to;
-  const x0=Math.round(tx*w/1408),x1=Math.round(tr*w/1408),y0=Math.round(ty*h/1056),y1=Math.round(tb*h/1056);
-  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-   const j=y*w+x,i=j*4,t=(y-y0)/Math.max(1,y1-y0-1);
-   const upper=((y0-3)*w+x)*4,lower=((y1+3)*w+x)*4;
-   // Feather only the perimeter of the restored paint patch.
-   const a=clamp(Math.min(x-x0,x1-1-x,y-y0,y1-1-y)/2);
-   for(let k=0;k<3;k++)src[i+k]=src[i+k]*(1-a)+(src[upper+k]*(1-t)+src[lower+k]*t)*a;
-   m[i]=m[i+1]=m[i+2]=255;
-   const dx=Math.round((fx+(fr-fx)*(x-x0)/Math.max(1,x1-x0-1))*donor.w/1400);
-   const dy=Math.round((fy+(fb-fy)*t)*donor.h/788);
-   const di=(dy*donor.w+dx)*4,d=donor.source.data;
-   const r=d[di],g=d[di+1],b=d[di+2],l=.2126*r+.7152*g+.0722*b;
-   // Separate neutral chrome from the blue donor body; keep its actual tonal detail.
-   const alpha=clamp((18-(b-r))/14)*clamp((l-48)/52);
-   out[i]=r;out[i+1]=g;out[i+2]=b;out[i+3]=Math.round(255*alpha*a);
-  }
- }
+ ctx.fillStyle='white';
+ for(const [x,y,d] of paths){ctx.save();ctx.translate(x,y);ctx.scale(1/6,1/6);ctx.fill(new Path2D(d),'evenodd');ctx.restore();}
+ const image=ctx.getImageData(0,0,w,h),out=image.data,src=source.data;
+ for(let i=0;i<out.length;i+=4){if(!out[i+3])continue;for(let k=0;k<3;k++)out[i+k]=Math.min(255,src[i+k]*.85+38);}
  ctx.putImageData(image,0,0);return layer;
 }
-export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=096');try{referenceMask=await image(base+'rear-mask.png?v=096');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=null;assets.set(id,{photo,w,h,source,mask,badges,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));const rear=assets.get('rear');if(rear?.mask)rear.badges=prepareRearBadges(rear.source,rear.mask,rear.w,rear.h);return assets.size}
+export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=097');try{referenceMask=await image(base+'rear-mask.png?v=097');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=null;assets.set(id,{photo,w,h,source,mask,badges,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));const rear=assets.get('rear');if(rear?.mask)rear.badges=prepareRearBadges(rear.source,rear.mask,rear.w,rear.h);return assets.size}
 export function blueReferenceCount(){return [...assets.values()].filter(a=>a.blue).length}
 export function photoAvailable(id){return assets.has(id)}
 export function photoPaintAvailable(id){return !!assets.get(id)?.mask}
 export function photoURL(id,state,format='image/webp'){const a=assets.get(id);if(!a)return null;const inside=interiors.has(id),original=inside?'#263b60':a.blue?'#315c91':'#a8a9ae';const hex=(inside?state.interior:state.paint)||original,finish=inside?'matte':state.finish||'metal';const realism=inside?0:Math.max(0,Math.min(1,Number(state.realism??100)/100));const coat=inside?0:Math.max(0,Math.min(1,Number(state.clearcoatPhoto??80)/100));const key=hex+':'+finish+':'+realism+':'+coat+':'+format;if(a.cache.has(key))return a.cache.get(key);
 const c=document.createElement('canvas');c.width=a.w;c.height=a.h;const ctx=c.getContext('2d');ctx.drawImage(a.photo,0,0);
-if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(a.badges||hex.toLowerCase()!==original||(!inside&&finish!=='metal'))){
+if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(hex.toLowerCase()!==original||(!inside&&finish!=='metal'))){
  const src=a.source.data,mask=a.mask.data,result=ctx.createImageData(a.w,a.h),out=result.data;
  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),rgbLin=rgb.map(linear),ref=linear(178),spec=({metal:.22,gloss:.38,satin:.12,matte:.035}[finish]??.65);
  const blueRef=[49,92,145].map(linear),finishScale=({metal:1,gloss:1.13,satin:.65,matte:.32}[finish]??1);
