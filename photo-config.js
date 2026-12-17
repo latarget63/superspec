@@ -1,4 +1,4 @@
-import {contours} from './photo-contours.js?v=0.7.2';
+import {contours} from './photo-contours.js?v=0.7.3';
 const base='./assets/models/peugeot/206/photos/';
 const ids=['three','wheel','side','rearThree','top','front','rear','dash','seats','backseat'];
 const paintViews=new Set(ids.slice(0,7));const interiors=new Set(ids.slice(7));
