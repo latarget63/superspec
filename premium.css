@@ -77,3 +77,7 @@ dialog h2{font-family:var(--display);text-transform:uppercase;font-size:30px}
 #viewHelp{font-size:12px}
 @media(max-width:850px){header{height:62px}.brand img{width:174px}.brand small{font-size:7px;letter-spacing:1.7px}.brand-line{display:none}.panel h1{font-size:44px}.panel summary{font-size:22px}.views button{flex-basis:92px}.views img{height:48px}.swatch,.options input[type=color]{width:47px;height:47px}.top button{padding:9px 11px}.gallery-heading{margin-top:8px}}
 @media(max-width:360px){.brand img{width:145px}.brand small{letter-spacing:1px}}
+
+/* v0.9.2 — shield identity */
+.brand{display:flex;flex-direction:row;align-items:center;gap:14px;line-height:1;letter-spacing:0}.brand img{width:48px;height:48px;flex-shrink:0}.brand .brand-name{display:flex;align-items:center;min-height:38px;border-left:1px solid #e4b66b80;padding-left:14px;color:#fff;font-family:Georgia,"Times New Roman",serif;font-size:26px;font-weight:400;letter-spacing:2px;line-height:1;transform:translateY(1px)}
+@media(max-width:850px){.brand{gap:9px}.brand img{width:37px;height:37px}.brand .brand-name{font-size:20px;letter-spacing:1.3px;padding-left:9px;min-height:30px}}@media(max-width:360px){.brand .brand-name{font-size:17px;letter-spacing:1px}.brand img{width:32px;height:32px}}
