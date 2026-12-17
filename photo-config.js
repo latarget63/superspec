@@ -31,7 +31,40 @@ function refineBlueMask(mask,source,w,h){
  return mask;
 }
 
-export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=082');try{referenceMask=await image(base+'rear-mask.png?v=082');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?pixels(referenceMask,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);assets.set(id,{photo,w,h,source,mask,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
+
+// Rear only: contours traced in the 1408 x 1056 display coordinates of rear.webp.
+// Rebuild the paint around the lamps from source chroma; preserve dark seals and badges.
+function refineRearMask(mask,source,w,h){
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d');x.scale(w/1408,h/1056);
+ x.fillStyle='white';
+ // Local recovery zones, bounded by the outer painted body.
+ for(const path of [
+ 'M 331 528 L 374 541 Q 415 551 428 610 L 435 661 L 381 674 L 296 654 Q 290 623 299 593 Q 307 553 331 528 Z',
+ 'M 1110 484 Q 1138 506 1157 520 Q 1187 538 1197 588 L 1202 636 L 1131 661 L 1073 660 L 1077 593 Q 1080 553 1110 537 Z'
+ ])x.fill(new Path2D(path));
+ const zone=x.getImageData(0,0,w,h).data;
+ const m=mask.data,s=source.data,clamp=v=>Math.max(0,Math.min(1,v));
+ for(let j=0;j<w*h;j++){
+ const i=j*4,X=(j%w)*1408/w,Y=Math.floor(j/w)*1056/h;
+ const r=s[i],g=s[i+1],b=s[i+2],l=.2126*r+.7152*g+.0722*b;
+ const red=r-Math.max(g,b),neutral=Math.max(r,g,b)-Math.min(r,g,b);
+ // Recover silver only inside local lamp zones, and reject red lenses.
+ if(zone[i+3])m[i]=Math.max(m[i],Math.round(zone[i+3]*clamp((l-65)/40)*clamp((30-red)/20)*clamp((48-neutral)/24)));
+ if(zone[i+3])m[i]=Math.round(m[i]*clamp((30-red)/20)*clamp((l-28)/25));
+ // The original mask must not recolor the black glass perimeter or handle.
+ if(Y<530|| (X>530&&X<986&&Y>580&&Y<630))m[i]=Math.round(m[i]*clamp((l-45)/40)*clamp((50-neutral)/28));
+ // Protect chrome lettering using a local contrast test against the painted panel.
+ if(((X>=405&&X<=535)||(X>=1027&&X<=1090))&&Y>=679&&Y<=708){
+ const k=Math.round(9*h/1056)*w*4;
+ const local=(s[Math.max(0,i-k)]+s[Math.min(s.length-4,i+k)])/2;
+ if(r<local-16||r>local+28)m[i]=0;
+ }
+ }
+ return mask;
+}
+
+export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=083');try{referenceMask=await image(base+'rear-mask.png?v=083');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);assets.set(id,{photo,w,h,source,mask,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
 export function blueReferenceCount(){return [...assets.values()].filter(a=>a.blue).length}
 export function photoAvailable(id){return assets.has(id)}
 export function photoPaintAvailable(id){return !!assets.get(id)?.mask}
