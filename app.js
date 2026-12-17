@@ -1,11 +1,11 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.10';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.11';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const $=id=>document.getElementById(id);
-const defaults={paint:'#a8a9ae',finish:'metal',realism:100,wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#263b60',material:'tissu'};
+const defaults={paint:'#a8a9ae',finish:'metal',realism:100,clearcoatPhoto:80,wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#263b60',material:'tissu'};
 let s={...defaults}, comparing=false, night=false;
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(36,1,.1,100);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
@@ -33,7 +33,7 @@ function cylinder(radius,depth,m,parent){const o=mesh(new T.CylinderGeometry(rad
 for(const x of [-1.22,1.17])for(const z of [-.83,.83]){const w=new T.Group();w.position.set(x,.35,z);car.add(w);const tyre=mesh(new T.TorusGeometry(.255,.10,18,48),rubber,w);const disc=cylinder(.235,.15,trim,w);const face=new T.Group();face.position.z=Math.sign(z)*.095;w.add(face);const ring=mesh(new T.TorusGeometry(.218,.02,12,48),rim,face);const hub=cylinder(.065,.04,rim,face);const spokes=new T.Group();face.add(spokes);wheels.push({w,tyre,spokes,disc,ring,hub});}
 let lastRimCount;function rebuildSpokes(count){if(count===lastRimCount)return;lastRimCount=count;for(const {spokes} of wheels){for(const child of [...spokes.children]){child.geometry.dispose();spokes.remove(child)}for(let i=0;i<count;i++){const a=i*Math.PI*2/count;const o=box(.055,.185,.035,rim,spokes,Math.sin(a)*.12,Math.cos(a)*.12,0);o.rotation.z=-a}}}
 const groups=[
-['Couleurs extérieures',[['paint','Couleur carrosserie','color',['#315c91','#efefef','#202124','#ad2434','#315d46','#a8a9ae','#c9a15b']],['finish','Finition','select',[['metal','Métallisée'],['gloss','Brillante'],['matte','Mate'],['satin','Satinée']]],['realism','Réalisme de la peinture','range',[0,100,5]]]],
+['Couleurs extérieures',[['paint','Couleur carrosserie','color',['#315c91','#efefef','#202124','#ad2434','#315d46','#a8a9ae','#c9a15b']],['finish','Finition','select',[['metal','Métallisée'],['gloss','Brillante'],['matte','Mate'],['satin','Satinée']]],['realism','Réalisme de la peinture','range',[0,100,5]],['clearcoatPhoto','Profondeur du vernis','range',[0,100,5]]]],
 ['Jantes et pneumatiques',[['wheel','Couleur jantes','color',['#b8bbc0','#202124','#967748','#eee9db']],['rim','Style de jantes','select',[['5','5 branches'],['8','8 branches'],['12','Multibranches']]],['tyre','Épaisseur du pneu','range',[.07,.15,.01]],['ride','Hauteur de caisse','range',[-.10,.10,.01]]]],
 ['Couleurs et matières intérieures',[['interior','Sellerie','color',['#263b60','#a77955','#202124','#d8c9b3','#9b3335']],['material','Matière (simulation)','select',[['cuir','Cuir'],['tissu','Tissu'],['alcantara','Alcantara']]]]],
 ['Extérieur',[['trim','Garnitures','color',['#222222','#888888','#d9d9d9']],['spoiler','Becquet','check']]],
@@ -136,7 +136,7 @@ function updatePhotoControls(){
  if(!orbit){const expected=interior.has(active)?'Couleurs et matières intérieures':'Couleurs extérieures';d.hidden=!isPhoto||title!==expected;d.dataset.available=String(isPhoto&&title===expected);if(!d.hidden)d.open=true;}
  else if(real){d.dataset.available=String(['Couleurs extérieures','Jantes et pneumatiques','Couleurs et matières intérieures','Environnement'].includes(title));d.hidden=d.dataset.available==='false'}
  }
- const realismControl=document.querySelector('[aria-label="Réalisme de la peinture"]');if(realismControl)realismControl.closest('.field').hidden=orbit||interior.has(active);const mat=document.querySelector('[aria-label="Matière (simulation)"]');if(mat)mat.closest('.field').hidden=!orbit;const paintGroup=[...document.querySelectorAll('#options details')].find(d=>d.querySelector('summary').textContent==='Couleurs extérieures');
+ const realismControl=document.querySelector('[aria-label="Réalisme de la peinture"]');if(realismControl)realismControl.closest('.field').hidden=orbit||interior.has(active);const coatControl=document.querySelector('[aria-label="Profondeur du vernis"]');if(coatControl)coatControl.closest('.field').hidden=orbit||interior.has(active);const mat=document.querySelector('[aria-label="Matière (simulation)"]');if(mat)mat.closest('.field').hidden=!orbit;const paintGroup=[...document.querySelectorAll('#options details')].find(d=>d.querySelector('summary').textContent==='Couleurs extérieures');
  if(paintGroup)for(const el of paintGroup.querySelectorAll('button,input,select'))el.disabled=isPhoto&&!photoPaintAvailable(active);
  $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?(interior.has(active)?'Couleur des garnitures bleues et de la sellerie':'Peinture personnalisable · réalisme réglable'):'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Photographies indisponibles : ajouter les fichiers dans le dossier photos.';
  const note=document.querySelector('.panel .notice');
