@@ -1,4 +1,4 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL,blueReferenceCount,garageAvailable} from './photo-config.js?v=0.9.9';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL,blueReferenceCount,garageAvailable} from './photo-config.js?v=0.9.10';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
@@ -148,7 +148,7 @@ const oldReset=$('reset').onclick;$('reset').onclick=()=>{previous={...s};oldRes
 const oldLoad=$('load').onclick;$('load').onclick=()=>{previous={...s};oldLoad();galleryDirty=true;if(split)$('compare').setAttribute('aria-pressed','true')};
 $('photo').onclick=()=>{if(!orbit)place(active);renderer.render(scene,camera);const a=document.createElement('a');a.href=!orbit&&photoAvailable(active)?photoURL(active,s,'image/png'):renderer.domElement.toDataURL('image/png');a.download='superspec.png';a.click()};
 new ResizeObserver(()=>{poseCache.clear();dirty=true;galleryDirty=true}).observe(stage);
-setOrbit(false);updateButtons();
+// Initialisation différée après création des menus de scène.
 renderer.setAnimationLoop(()=>{if(orbit){controls.update();renderer.render(scene,camera);return}if(!dirty&&!galleryDirty)return;if(!photoAvailable(active)){photo.hidden=true;dirty=false;if(galleryDirty)renderGallery();return;}photo.hidden=false;place(active);if(split){const current=s;s={...previous,scene:current.scene};try{oldApply();before.src=capture()}finally{s=current;oldApply()}}photo.src=capture();dirty=false;if(galleryDirty){galleryDirty=false;requestAnimationFrame(()=>{if(!orbit)renderGallery();else galleryDirty=true;});}if(split)$('compare').setAttribute('aria-pressed','true')});
 
 const toolbar=$('sceneActions');stage.append(toolbar);
@@ -157,8 +157,7 @@ const sceneMenu=document.createElement('div');sceneMenu.className='scene-menu';s
 for(const [v,label] of [['architecture','Cour architecturale'],['studio','Studio clair'],['dark','Studio sombre'],['warm','Studio chaud']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{set('scene',v);sceneMenu.hidden=true;sceneButton.setAttribute('aria-expanded','false');};sceneMenu.append(b)}stage.append(sceneMenu);
 const photoSceneMenu=document.createElement('div');photoSceneMenu.className='scene-menu';photoSceneMenu.hidden=true;
 for(const [v,label] of [['garage','Garage 3D'],['original','Décor original']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.background=v;b.onclick=()=>{set('photoBackground',v);photoSceneMenu.hidden=true;sceneButton.setAttribute('aria-expanded','false');updatePhotoControls();};photoSceneMenu.append(b)}stage.append(photoSceneMenu);
-sceneButton.onclick=()=>{const menu=orbit?sceneMenu:photoSceneMenu;const other=orbit?photoSceneMenu:sceneMenu;other.hidden=true;menu.hidden=!menu.hidden;sceneButton.setAttribute('aria-expanded',String(!menu.hidden));};/* old handler removed */
-//sceneButton.setAttribute('aria-expanded',String(!sceneMenu.hidden))};
+sceneButton.onclick=()=>{const menu=orbit?sceneMenu:photoSceneMenu;const other=orbit?photoSceneMenu:sceneMenu;other.hidden=true;menu.hidden=!menu.hidden;sceneButton.setAttribute('aria-expanded',String(!menu.hidden));};
 $('night').hidden=true;
 
 function updatePhotoControls(){
@@ -183,4 +182,5 @@ function updatePhotoControls(){
  for(const b of photoSceneMenu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.background===(s.photoBackground||'garage')));
  if(isPhoto&&!interior.has(active)){note.textContent=garageAvailable(active)?'Décor indépendant de la peinture · garage ou photographie originale.':'Décor original conservé · fichiers du garage non disponibles pour cette vue.';}
 }
+setOrbit(false);updateButtons();
 loadPhotos().then(count=>{if(count&&!photoAvailable(active))active=Object.keys(poses).find(photoAvailable);refreshGallery();updatePhotoControls();console.info('SuperSpec photos:',count,'/ 10');});
