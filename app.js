@@ -1,10 +1,11 @@
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.6.0';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const $=id=>document.getElementById(id);
-const defaults={paint:'#315c91',finish:'metal',wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#a77955',material:'cuir'};
+const defaults={paint:'#a8a9ae',finish:'metal',wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#263b60',material:'tissu'};
 let s={...defaults}, comparing=false, night=false;
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(36,1,.1,100);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
@@ -73,7 +74,7 @@ real=holder;mapped=next;original=originals;scene.add(real);car.visible=false;veh
 const notice=document.querySelector('.panel .notice');notice.textContent='Modèle Alvier, CC BY 4.0. Correspondances de matériaux à valider visuellement. ';const credit=document.createElement('a');credit.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';credit.textContent='Source';credit.target='_blank';credit.rel='noopener';notice.append(credit);
 for(const d of document.querySelectorAll('#options details')){d.dataset.available=String(['Couleurs extérieures','Jantes et pneumatiques','Couleurs et matières intérieures','Environnement'].includes(d.querySelector('summary').textContent));d.hidden=d.dataset.available==='false';}
 for(const label of ['Style de jantes','Épaisseur du pneu','Hauteur de caisse']){const el=document.querySelector('[aria-label="'+label+'"]');if(el)el.closest('.field').hidden=true;}
-$('search').disabled=false;$('night').disabled=true;applyReal();info.textContent='Modèle chargé : '+mapped.length+' matériaux candidats.';if(url===path)panel.hidden=true;refreshGallery();}catch(e){info.textContent='Impossible de charger le modèle. Le prototype reste disponible.';console.error(e)}}
+$('search').disabled=false;$('night').disabled=true;applyReal();info.textContent='Modèle chargé : '+mapped.length+' matériaux candidats.';if(url===path)panel.hidden=true;refreshGallery();updatePhotoControls();}catch(e){info.textContent='Impossible de charger le modèle. Le prototype reste disponible.';console.error(e)}}
 picker.onchange=async()=>{const f=picker.files[0];if(!f)return;const u=URL.createObjectURL(f);try{await loadReal(u)}finally{URL.revokeObjectURL(u)}};
 fetch(path,{method:'HEAD'}).then(r=>{if(r.ok)loadReal(path);else info.textContent='Importer le GLB pour tester le modèle avant publication.'}).catch(()=>{info.textContent='Importer le GLB pour tester le modèle.'});
 
@@ -100,20 +101,20 @@ const slider=document.createElement('input');slider.type='range';slider.min=0;sl
 const labels=document.createElement('div');labels.className='split-labels';labels.innerHTML='<span>Sélection précédente</span><span>Sélection actuelle</span>';labels.hidden=true;stage.append(labels);
 function moveSplit(){before.style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)';divider.style.left=slider.value+'%'}slider.oninput=moveSplit;moveSplit();
 const buttons={};gallery.replaceChildren();
-for(const [id,p] of Object.entries(poses)){const b=document.createElement('button');b.type='button';b.title=p[0];b.setAttribute('aria-label',p[0]);const im=document.createElement('img');im.alt='';const label=document.createElement('span');label.textContent=p[0];b.append(im,label);b.onclick=()=>{active=id;setOrbit(false);dirty=true;updateButtons()};gallery.append(b);buttons[id]={b,im}}
-function updateButtons(){for(const [id,{b}] of Object.entries(buttons)){b.setAttribute('aria-pressed',String(!orbit&&id===active));b.disabled=interior.has(id)&&!real}}
+for(const [id,p] of Object.entries(poses)){const b=document.createElement('button');b.type='button';b.title=p[0];b.setAttribute('aria-label',p[0]);const im=document.createElement('img');im.alt='';const label=document.createElement('span');label.textContent=p[0];b.append(im,label);b.onclick=()=>{active=id;setOrbit(false);dirty=true;updateButtons();updatePhotoControls()};gallery.append(b);buttons[id]={b,im}}
+function updateButtons(){for(const [id,{b}] of Object.entries(buttons)){b.setAttribute('aria-pressed',String(!orbit&&id===active));b.disabled=interior.has(id)&&!real&&!photoAvailable(id)}}
 function place(id){const [,p,t,f]=poses[id];camera.position.set(...p);camera.fov=f;camera.near=.025;camera.updateProjectionMatrix();controls.target.set(...t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(!interior.has(id)&&id!=='wheel'){const key=id+':'+camera.aspect.toFixed(3);let cached=poseCache.get(key);if(!cached){fitCamera(T,camera,controls.target,vehiclePoints);cached=[camera.position.clone(),controls.target.clone()];poseCache.set(key,cached);}else{camera.position.copy(cached[0]);controls.target.copy(cached[1]);camera.lookAt(controls.target);camera.updateMatrixWorld(true);}}}
-function capture(){renderer.render(scene,camera);return renderer.domElement.toDataURL('image/webp',.94)}
+function capture(){if(!orbit&&photoAvailable(active))return photoURL(active,s);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/webp',.94)}
 function refreshGallery(){galleryDirty=true;dirty=true;updateButtons()}
-function renderGallery(){const savedP=camera.position.clone(),savedT=controls.target.clone(),savedF=camera.fov,savedNear=camera.near,savedAspect=camera.aspect,savedSize=renderer.getSize(new T.Vector2()),savedRatio=renderer.getPixelRatio();renderer.setPixelRatio(1);renderer.setSize(220,120,false);camera.aspect=220/120;for(const id of Object.keys(poses)){if(interior.has(id)&&!real)continue;place(id);renderer.render(scene,camera);buttons[id].im.src=renderer.domElement.toDataURL('image/webp',.84)}renderer.setPixelRatio(savedRatio);renderer.setSize(savedSize.x,savedSize.y,false);camera.position.copy(savedP);controls.target.copy(savedT);camera.fov=savedF;camera.near=savedNear;camera.aspect=savedAspect;camera.updateProjectionMatrix();camera.lookAt(savedT);camera.updateMatrixWorld(true);galleryDirty=false;}
+function renderGallery(){const savedP=camera.position.clone(),savedT=controls.target.clone(),savedF=camera.fov,savedNear=camera.near,savedAspect=camera.aspect,savedSize=renderer.getSize(new T.Vector2()),savedRatio=renderer.getPixelRatio();renderer.setPixelRatio(1);renderer.setSize(220,120,false);camera.aspect=220/120;for(const id of Object.keys(poses)){if(photoAvailable(id)){buttons[id].im.src=photoURL(id,defaults);continue}if(interior.has(id)&&!real)continue;place(id);renderer.render(scene,camera);buttons[id].im.src=renderer.domElement.toDataURL('image/webp',.84)}renderer.setPixelRatio(savedRatio);renderer.setSize(savedSize.x,savedSize.y,false);camera.position.copy(savedP);controls.target.copy(savedT);camera.fov=savedF;camera.near=savedNear;camera.aspect=savedAspect;camera.updateProjectionMatrix();camera.lookAt(savedT);camera.updateMatrixWorld(true);galleryDirty=false;}
 const oldApply=apply;apply=function(){oldApply();dirty=true;};
 function setSplit(v){split=v;before.hidden=!v;divider.hidden=!v;slider.hidden=!v;labels.hidden=!v;$('compare').setAttribute('aria-pressed',String(v));dirty=true;}
-function setOrbit(v){orbit=v;if(v){setSplit(false);if(interior.has(active)||active==='wheel')active='three';place(active);controls.update()}controls.enabled=v;photo.hidden=v;renderer.domElement.style.visibility=v?'visible':'hidden';$('orbit').setAttribute('aria-pressed',String(v));$('viewHelp').textContent=v?'Glisser pour tourner · molette pour zoomer':'Choisissez une vue · les modifications s’appliquent en direct';dirty=true;updateButtons()}
+function setOrbit(v){orbit=v;if(v){setSplit(false);if(interior.has(active)||active==='wheel')active='three';place(active);controls.update()}controls.enabled=v;photo.hidden=v;renderer.domElement.style.visibility=v?'visible':'hidden';$('orbit').setAttribute('aria-pressed',String(v));$('viewHelp').textContent=v?'Glisser pour tourner · molette pour zoomer':'Choisissez une vue · les modifications s’appliquent en direct';dirty=true;updateButtons();updatePhotoControls()}
 $('orbit').onclick=()=>setOrbit(!orbit);
 $('compare').onclick=()=>{if(orbit)setOrbit(false);setSplit(!split)};
 const oldReset=$('reset').onclick;$('reset').onclick=()=>{previous={...s};oldReset();galleryDirty=true;if(split)$('compare').setAttribute('aria-pressed','true')};
 const oldLoad=$('load').onclick;$('load').onclick=()=>{previous={...s};oldLoad();galleryDirty=true;if(split)$('compare').setAttribute('aria-pressed','true')};
-$('photo').onclick=()=>{if(!orbit)place(active);renderer.render(scene,camera);const a=document.createElement('a');a.href=renderer.domElement.toDataURL('image/png');a.download='superspec.png';a.click()};
+$('photo').onclick=()=>{if(!orbit)place(active);renderer.render(scene,camera);const a=document.createElement('a');a.href=!orbit&&photoAvailable(active)?photoURL(active,s,'image/png'):renderer.domElement.toDataURL('image/png');a.download='superspec.png';a.click()};
 new ResizeObserver(()=>{poseCache.clear();dirty=true;galleryDirty=true}).observe(stage);
 setOrbit(false);updateButtons();
 renderer.setAnimationLoop(()=>{if(orbit){controls.update();renderer.render(scene,camera);return}if(!dirty&&!galleryDirty)return;place(active);if(split){const current=s;s={...previous,scene:current.scene};try{oldApply();before.src=capture()}finally{s=current;oldApply()}}photo.src=capture();dirty=false;if(galleryDirty){galleryDirty=false;requestAnimationFrame(()=>{if(!orbit)renderGallery();else galleryDirty=true;});}if(split)$('compare').setAttribute('aria-pressed','true')});
@@ -123,3 +124,24 @@ const sceneButton=document.createElement('button');sceneButton.textContent='Ajus
 const sceneMenu=document.createElement('div');sceneMenu.className='scene-menu';sceneMenu.hidden=true;
 for(const [v,label] of [['architecture','Cour architecturale'],['studio','Studio clair'],['dark','Studio sombre'],['warm','Studio chaud']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{set('scene',v);sceneMenu.hidden=true;sceneButton.setAttribute('aria-expanded','false');};sceneMenu.append(b)}stage.append(sceneMenu);
 sceneButton.onclick=()=>{sceneMenu.hidden=!sceneMenu.hidden;sceneButton.setAttribute('aria-expanded',String(!sceneMenu.hidden))};$('night').hidden=true;
+
+function updatePhotoControls(){
+ const isPhoto=!orbit&&photoAvailable(active);
+ const badge=document.querySelector('.tag');
+ if(isPhoto)badge.textContent='Peugeot 206 · cinq portes · photo';
+ else if(orbit&&real)badge.textContent='360° · modèle tuning distinct';
+ else if(real)badge.textContent='Peugeot 206 · rendu 3D Alvier';
+ for(const d of document.querySelectorAll('#options details')){
+ const title=d.querySelector('summary').textContent;
+ if(isPhoto){d.hidden=title!=='Couleurs extérieures';d.dataset.available=String(title==='Couleurs extérieures')}
+ else if(real){d.dataset.available=String(['Couleurs extérieures','Jantes et pneumatiques','Couleurs et matières intérieures','Environnement'].includes(title));d.hidden=d.dataset.available==='false'}
+ }
+ const paintGroup=[...document.querySelectorAll('#options details')].find(d=>d.querySelector('summary').textContent==='Couleurs extérieures');
+ if(paintGroup)for(const el of paintGroup.querySelectorAll('button,input,select'))el.disabled=isPhoto&&!photoPaintAvailable(active);
+ $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?'Photo personnalisable · recoloration expérimentale':'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Rendu 3D';
+ const note=document.querySelector('.panel .notice');
+ if(isPhoto)note.textContent='Vues reconstituées d’une 206 cinq portes d’origine. Masques de peinture expérimentaux. La vue 360° utilise un modèle tuning différent.';
+ else if(real){note.textContent='Modèle 3D Alvier — CC BY 4.0. ';const link=document.createElement('a');link.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';link.textContent='Source du modèle';note.append(link);}
+ const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=isPhoto;
+}
+loadPhotos().then(count=>{if(count){refreshGallery();updatePhotoControls()}});
