@@ -1,4 +1,4 @@
-import {contours} from './photo-contours.js?v=0.7.7';
+import {contours} from './photo-contours.js?v=0.7.8';
 const base='./assets/models/peugeot/206/photos/';
 const ids=['three','wheel','side','rearThree','top','front','rear','dash','seats','backseat'];
 const paintViews=new Set(ids.slice(0,7));const interiors=new Set(ids.slice(7));
@@ -35,8 +35,8 @@ export function photoURL(id,state,format='image/webp'){const a=assets.get(id);if
 const c=document.createElement('canvas');c.width=a.w;c.height=a.h;const ctx=c.getContext('2d');ctx.drawImage(a.photo,0,0);
 if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(hex.toLowerCase()!==original||(!inside&&finish!=='metal'))){
  const src=a.source.data,mask=a.mask.data,result=ctx.createImageData(a.w,a.h),out=result.data;
- const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),rgbLin=rgb.map(linear),ref=linear(178),spec=({metal:.65,gloss:.8,satin:.27,matte:.10}[finish]??.65);
+ const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),rgbLin=rgb.map(linear),ref=linear(178),spec=({metal:.22,gloss:.38,satin:.12,matte:.035}[finish]??.65);
  for(let i=0;i<src.length;i+=4){const alpha=mask[i]/255;const l=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];const shade=Math.max(.12,l/(inside?65:178));const reflection=(inside?0:Math.max(0,(l-182)/73))*({metal:.48,gloss:.60,satin:.24,matte:.12}[finish]??.48);const contrast=finish==='matte'?.78:finish==='satin'?.9:1;
- const y=linear(l),illum=Math.pow(Math.max(.015,y/ref),finish==='matte'?.88:1),highlight=Math.max(0,(y-ref)/(1-ref));for(let k=0;k<3;k++){const legacy=rgb[k]*Math.pow(shade,contrast)+(255-rgb[k])*reflection;const detail=(linear(src[i+k])-y)*.10;const natural=srgb(Math.min(1,rgbLin[k]*illum+(1-rgbLin[k])*highlight*spec+detail));const v=legacy*(1-realism)+natural*realism;out[i+k]=src[i+k]*(1-alpha)+Math.max(0,Math.min(255,v))*alpha}out[i+3]=255}
+ const y=linear(l),illum=Math.pow(Math.max(.015,y/ref),finish==='matte'?.88:1),highlight=Math.pow(Math.max(0,(y-ref)/(1-ref)),2);for(let k=0;k<3;k++){const legacy=rgb[k]*Math.pow(shade,contrast)+(255-rgb[k])*reflection;const detail=(linear(src[i+k])-y)*.035;const natural=srgb(Math.min(1,rgbLin[k]*illum+(1-rgbLin[k])*highlight*spec+detail));const v=legacy*(1-realism)+natural*realism;out[i+k]=src[i+k]*(1-alpha)+Math.max(0,Math.min(255,v))*alpha}out[i+3]=255}
  ctx.putImageData(result,0,0);
 }const url=c.toDataURL(format,.91);if(a.cache.size>=8)a.cache.delete(a.cache.keys().next().value);a.cache.set(key,url);return url}
