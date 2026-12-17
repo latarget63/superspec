@@ -44,6 +44,21 @@ function refineRearMask(mask,source,w,h){
  'M 1110 484 Q 1138 506 1157 520 Q 1187 538 1197 588 L 1202 636 L 1131 661 L 1073 660 L 1077 593 Q 1080 553 1110 537 Z'
  ])x.fill(new Path2D(path));
  const zone=x.getImageData(0,0,w,h).data;
+ x.clearRect(0,0,1408,1056);
+ // Tight outlines of individual raised letters, traced in source coordinates.
+ for(const path of [
+ 'M409 688 L425 688 Q429 689 429 694 Q429 699 423 699 L415 699 L415 704 L409 704 Z M415 692 L415 696 L423 696 L424 694 L423 692 Z',
+ 'M429 689 L445 689 L445 692 L434 692 L434 694 L444 694 L444 697 L434 697 L434 700 L445 700 L445 704 L429 704 Z',
+ 'M446 689 L451 689 L451 698 Q455 703 461 698 L461 689 L466 689 L466 699 Q465 705 456 705 Q447 705 446 699 Z',
+ 'M486 690 L478 689 Q466 689 466 697 Q466 705 478 705 L486 703 L486 695 L476 695 L476 698 L481 698 L481 701 Q472 703 471 697 Q472 692 486 693 Z',
+ 'M487 689 L502 689 L502 692 L492 692 L492 695 L501 695 L501 698 L492 698 L492 701 L502 701 L502 704 L487 704 Z',
+ 'M503 696 Q503 688 513 688 Q523 688 523 696 Q523 705 513 705 Q503 705 503 696 Z M508 696 Q508 701 513 701 Q518 701 518 696 Q518 692 513 692 Q508 692 508 696 Z',
+ 'M522 688 L534 688 L533 692 L530 692 L529 704 L525 704 L526 692 L521 692 Z',
+ 'M1032 690 Q1040 680 1047 683 Q1052 686 1045 691 L1038 696 L1048 696 L1045 700 L1030 700 L1030 697 L1042 688 Q1044 684 1037 690 Z',
+ 'M1049 691 Q1054 681 1063 683 Q1069 686 1063 695 Q1059 702 1052 700 Q1046 698 1049 691 Z M1054 691 Q1050 698 1055 697 Q1060 696 1063 688 Q1063 684 1059 687 Z',
+ 'M1084 683 Q1075 680 1068 689 Q1062 699 1072 700 Q1082 701 1086 691 Q1087 686 1078 687 L1075 689 Q1079 684 1083 686 Z M1072 694 Q1075 690 1079 691 Q1082 694 1076 697 Q1071 698 1072 694 Z'
+ ])x.fill(new Path2D(path),'evenodd');
+ const badge=x.getImageData(0,0,w,h).data;
  const m=mask.data,s=source.data,clamp=v=>Math.max(0,Math.min(1,v));
  for(let j=0;j<w*h;j++){
  const i=j*4,X=(j%w)*1408/w,Y=Math.floor(j/w)*1056/h;
@@ -54,17 +69,14 @@ function refineRearMask(mask,source,w,h){
  if(zone[i+3])m[i]=Math.round(m[i]*clamp((30-red)/20)*clamp((l-28)/25));
  // The original mask must not recolor the black glass perimeter or handle.
  if(Y<530|| (X>530&&X<986&&Y>580&&Y<630))m[i]=Math.round(m[i]*clamp((l-45)/40)*clamp((50-neutral)/28));
- // Protect chrome lettering using a local contrast test against the painted panel.
- if(((X>=405&&X<=535)||(X>=1027&&X<=1090))&&Y>=679&&Y<=708){
- const k=Math.round(9*h/1056)*w*4;
- const local=(s[Math.max(0,i-k)]+s[Math.min(s.length-4,i+k)])/2;
- if(r<local-16||r>local+28)m[i]=0;
- }
+ // Badge exclusions are drawn once from the source photo, not inferred from contrast.
+ if(badge[i+3])m[i]=Math.round(255-badge[i+3]);
+ else if(((X>=404&&X<=535)||(X>=1027&&X<=1090))&&Y>=679&&Y<=708)m[i]=255;
  }
  return mask;
 }
 
-export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=083');try{referenceMask=await image(base+'rear-mask.png?v=083');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);assets.set(id,{photo,w,h,source,mask,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
+export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=084');try{referenceMask=await image(base+'rear-mask.png?v=084');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);assets.set(id,{photo,w,h,source,mask,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
 export function blueReferenceCount(){return [...assets.values()].filter(a=>a.blue).length}
 export function photoAvailable(id){return assets.has(id)}
 export function photoPaintAvailable(id){return !!assets.get(id)?.mask}
