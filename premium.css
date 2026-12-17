@@ -26,3 +26,54 @@ header #garage{color:#fff;background:transparent;border:1px solid #575a60}header
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .color-readout{display:block;font-size:12px;color:var(--muted);margin:12px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:.15px}
+
+/* 0.9.1 — Track Atelier identity */
+:root{--ink:#111214;--paper:#f5f4f1;--gold:#e4b66b;--gold-dark:#79511f;--display:"Barlow Condensed","Arial Narrow",sans-serif;--ui:"Space Grotesk",system-ui,sans-serif}
+body{font-family:var(--ui);background:var(--paper)}
+header{height:72px;position:relative;border-bottom:1px solid #e4b66b70;background:#111214}
+header:after{content:"";position:absolute;bottom:-1px;left:0;width:28%;height:2px;background:linear-gradient(90deg,#e4b66b,transparent);pointer-events:none}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1}
+.brand img{width:218px;height:auto;display:block}
+.brand small{font-family:var(--ui);font-size:8px;letter-spacing:2.6px;margin:0 0 0 4px;color:#b9bbc0}
+.brand-line{font-family:var(--display);font-size:15px;letter-spacing:2.2px;font-weight:600;color:#e4b66b}
+header #garage{border-radius:3px;font-family:var(--ui);font-size:13px;border-color:#65635e}
+.top{padding-top:12px;padding-bottom:12px}
+.top button{border-radius:3px;font-size:13px;padding:10px 18px}
+.dark{color:#111214;background:var(--gold);border-color:#b78a47;font-weight:700}
+.dark:hover{background:#f1ce94;color:#111214;border-color:#b78a47}
+.layout{gap:clamp(20px,2.1vw,36px)}
+.stage{border-radius:5px;box-shadow:none;border:1px solid #14161920}
+.tag{border-radius:3px;font-family:var(--ui);font-size:11px;letter-spacing:.5px;border-left:3px solid var(--gold)}
+.actions{border-radius:4px;padding:4px;gap:2px}
+.actions button{border-radius:2px;font-weight:600}
+.panel{padding-top:1px}
+.eyebrow{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:700;letter-spacing:2px;margin:0 0 5px}
+.eyebrow:before{content:"";width:20px;height:7px;transform:skewX(-25deg);background:var(--gold-dark)}
+.panel h1{font-family:var(--display);font-size:clamp(40px,4vw,62px);font-weight:700;letter-spacing:.3px;text-transform:uppercase;line-height:.96;margin-bottom:12px}
+.panel h1+p{font-size:14px;font-weight:500;letter-spacing:.25px}
+.panel .notice{font-size:12px;line-height:1.55}
+.panel .search{border-radius:3px;margin:12px 0 5px;padding:11px 14px}
+.panel details{border-radius:4px;padding:16px 18px;margin:10px 0;border:1px solid #dcd9d3}
+.panel details[open]{border-color:#dcd9d3;border-top:3px solid var(--ink);padding-top:14px}
+.panel summary{font-family:var(--display);font-size:24px;font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+.panel summary:after{font-family:var(--ui);font-size:19px}
+.field>div:first-child{font-family:var(--ui);font-size:13px;font-weight:600}
+.field{margin:14px 0}
+.field select{border-radius:3px}
+.options{gap:9px}
+.swatch,.options input[type=color]{border-radius:4px;width:50px;height:50px}
+.swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--gold-dark);position:relative}
+.swatch[aria-pressed=true]:after{content:"";position:absolute;bottom:2px;right:2px;width:8px;height:8px;background:#fff;border:1px solid #333;transform:rotate(45deg)}
+.color-readout{font-weight:600;font-size:12px;border-left:2px solid var(--gold-dark);padding-left:9px}
+.gallery-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;color:#595a5d;font-family:var(--display);font-weight:600;letter-spacing:1.5px;font-size:13px}
+.gallery-heading span:last-child{font-family:var(--ui);font-size:10px;letter-spacing:1.1px}
+.views{margin-top:5px;gap:7px}
+.views button{border-radius:3px;flex-basis:108px}
+.views img{border-radius:2px;height:60px}
+.views span{font-size:11px;font-weight:500}
+.views button[aria-pressed=true]{background:#fffaf0;border-color:var(--gold-dark)}
+dialog h2{font-family:var(--display);text-transform:uppercase;font-size:30px}
+.scene-menu,dialog{border-radius:5px}
+#viewHelp{font-size:12px}
+@media(max-width:850px){header{height:62px}.brand img{width:174px}.brand small{font-size:7px;letter-spacing:1.7px}.brand-line{display:none}.panel h1{font-size:44px}.panel summary{font-size:22px}.views button{flex-basis:92px}.views img{height:48px}.swatch,.options input[type=color]{width:47px;height:47px}.top button{padding:9px 11px}.gallery-heading{margin-top:8px}}
+@media(max-width:360px){.brand img{width:145px}.brand small{letter-spacing:1px}}
