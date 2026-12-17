@@ -85,11 +85,65 @@ function prepareRearBadges(source,mask,w,h){
  for(let i=0;i<out.length;i+=4){if(!out[i+3])continue;for(let k=0;k<3;k++)out[i+k]=Math.min(255,src[i+k]*.85+38);}
  ctx.putImageData(image,0,0);return layer;
 }
-export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=097');try{referenceMask=await image(base+'rear-mask.png?v=097');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=null;assets.set(id,{photo,w,h,source,mask,badges,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));const rear=assets.get('rear');if(rear?.mask)rear.badges=prepareRearBadges(rear.source,rear.mask,rear.w,rear.h);return assets.size}
+
+// Garage photo : le masque de silhouette est indépendant du masque de peinture.
+// Fichiers : assets/garage/<vue>.webp et assets/garage/<vue>-silhouette.png.
+// Silhouette PNG : blanc = véhicule, noir = fond (ou alpha transparent).
+const garageBase='./assets/garage/';
+const garageVersion='099';
+function newCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+async function loadGarage(id,w,h){
+ if(!paintViews.has(id))return null;
+ try{
+  const [background,silhouette]=await Promise.all([
+   image(garageBase+id+'.webp?v='+garageVersion),
+   image(garageBase+id+'-silhouette.png?v='+garageVersion)
+  ]);
+  if(silhouette.naturalWidth!==w||silhouette.naturalHeight!==h)throw Error('Silhouette dimensions mismatch');
+  const mask=newCanvas(w,h),mctx=mask.getContext('2d');
+  mctx.drawImage(silhouette,0,0);
+  const data=mctx.getImageData(0,0,w,h),d=data.data;
+  // PNG transparent : utilise alpha. PNG opaque : utilise la luminance.
+  let transparent=false;for(let i=3;i<d.length;i+=4){if(d[i]===0){transparent=true;break;}}
+  let coverage=0;let minX=w,maxX=0,maxY=0;
+  for(let i=0;i<d.length;i+=4){
+   const a=transparent?d[i+3]:Math.round(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2]);
+   d[i]=d[i+1]=d[i+2]=255;d[i+3]=a;coverage+=a/255;
+   if(a>127){const j=i/4;minX=Math.min(minX,j%w);maxX=Math.max(maxX,j%w);maxY=Math.max(maxY,Math.floor(j/w));}
+  }
+  if(coverage<w*h*.01||coverage>w*h*.995)throw Error('Invalid vehicle silhouette');
+  mctx.putImageData(data,0,0);
+  return {background,mask,minX,maxX,maxY};
+ }catch(e){console.warn('Garage indisponible pour '+id+' : photo originale conservée.',e);return null;}
+}
+function composeGarage(carCanvas,garage,id){
+ const w=carCanvas.width,h=carCanvas.height;
+ const vehicle=newCanvas(w,h),vctx=vehicle.getContext('2d');
+ vctx.drawImage(carCanvas,0,0);
+ vctx.globalCompositeOperation='destination-in';
+ vctx.drawImage(garage.mask,0,0);
+ const result=newCanvas(w,h),ctx=result.getContext('2d');
+ // Remplir sans déformer le décor, en conservant son centre.
+ const bg=garage.background,scale=Math.max(w/bg.naturalWidth,h/bg.naturalHeight);
+ const bw=bg.naturalWidth*scale,bh=bg.naturalHeight*scale;
+ ctx.drawImage(bg,(w-bw)/2,(h-bh)/2,bw,bh);
+ // Ombre de contact : facultative pour le gros plan de roue.
+ if(id!=='wheel'){
+  const cx=(garage.minX+garage.maxX)/2,cy=Math.min(h,garage.maxY-h*.012);
+  ctx.save();ctx.translate(cx,cy);ctx.scale(Math.max(1,(garage.maxX-garage.minX)*.47),Math.max(1,h*.045));
+  const shadow=ctx.createRadialGradient(0,0,0,0,0,1);
+  shadow.addColorStop(0,'rgba(0,0,0,.62)');shadow.addColorStop(.55,'rgba(0,0,0,.32)');shadow.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ ctx.drawImage(vehicle,0,0);return result;
+}
+export function garageAvailable(id){return !!assets.get(id)?.garage;}
+
+export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=097');try{referenceMask=await image(base+'rear-mask.png?v=097');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=null;const garage=await loadGarage(id,w,h);assets.set(id,{photo,w,h,source,mask,badges,garage,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));const rear=assets.get('rear');if(rear?.mask)rear.badges=prepareRearBadges(rear.source,rear.mask,rear.w,rear.h);return assets.size}
 export function blueReferenceCount(){return [...assets.values()].filter(a=>a.blue).length}
 export function photoAvailable(id){return assets.has(id)}
 export function photoPaintAvailable(id){return !!assets.get(id)?.mask}
-export function photoURL(id,state,format='image/webp'){const a=assets.get(id);if(!a)return null;const inside=interiors.has(id),original=inside?'#263b60':a.blue?'#315c91':'#a8a9ae';const hex=(inside?state.interior:state.paint)||original,finish=inside?'matte':state.finish||'metal';const realism=inside?0:Math.max(0,Math.min(1,Number(state.realism??100)/100));const coat=inside?0:Math.max(0,Math.min(1,Number(state.clearcoatPhoto??80)/100));const key=hex+':'+finish+':'+realism+':'+coat+':'+format;if(a.cache.has(key))return a.cache.get(key);
+export function photoURL(id,state,format='image/webp'){const a=assets.get(id);if(!a)return null;const inside=interiors.has(id),original=inside?'#263b60':a.blue?'#315c91':'#a8a9ae';const hex=(inside?state.interior:state.paint)||original,finish=inside?'matte':state.finish||'metal';const realism=inside?0:Math.max(0,Math.min(1,Number(state.realism??100)/100));const coat=inside?0:Math.max(0,Math.min(1,Number(state.clearcoatPhoto??80)/100));const useGarage=!inside&&!!a.garage&&state.photoBackground!=='original';const key=hex+':'+finish+':'+realism+':'+coat+':'+format+':'+(useGarage?'garage':'original');if(a.cache.has(key))return a.cache.get(key);
 const c=document.createElement('canvas');c.width=a.w;c.height=a.h;const ctx=c.getContext('2d');ctx.drawImage(a.photo,0,0);
 if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(hex.toLowerCase()!==original||(!inside&&finish!=='metal'))){
  const src=a.source.data,mask=a.mask.data,result=ctx.createImageData(a.w,a.h),out=result.data;
@@ -100,4 +154,4 @@ if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(hex.toLowerCase()!==original||(!inside&
 const l=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];const shade=Math.max(.12,l/(inside?65:178));const reflection=(inside?0:Math.max(0,(l-182)/73))*({metal:.48,gloss:.60,satin:.24,matte:.12}[finish]??.48);const contrast=finish==='matte'?.78:finish==='satin'?.9:1;
  const y=linear(l),illum=Math.pow(Math.max(.015,y/ref),finish==='matte'?.88:1+coat*.38),highlight=Math.pow(Math.max(0,(y-ref)/(1-ref)),2);const glossFactor=({metal:1,gloss:1.2,satin:.35,matte:.08}[finish]??1);const reflected=coat*glossFactor*.27*Math.pow(Math.max(0,Math.min(1,(l-155)/100)),2.3);for(let k=0;k<3;k++){const legacy=rgb[k]*Math.pow(shade,contrast)+(255-rgb[k])*reflection;const detail=(linear(src[i+k])-y)*.035;const natural=srgb(Math.min(1,rgbLin[k]*illum*(1-reflected)+(1-rgbLin[k])*highlight*spec+reflected*(.65+.35*linear(src[i+k]))+detail));const v=legacy*(1-realism)+natural*realism;out[i+k]=src[i+k]*(1-alpha)+Math.max(0,Math.min(255,v))*alpha}out[i+3]=255}
  ctx.putImageData(result,0,0);
-}if(id==='rear'&&a.badges)ctx.drawImage(a.badges,0,0);const url=c.toDataURL(format,.91);if(a.cache.size>=8)a.cache.delete(a.cache.keys().next().value);a.cache.set(key,url);return url}
+}if(id==='rear'&&a.badges)ctx.drawImage(a.badges,0,0);const composed=useGarage?composeGarage(c,a.garage,id):c;const url=composed.toDataURL(format,.91);if(a.cache.size>=8)a.cache.delete(a.cache.keys().next().value);a.cache.set(key,url);return url}
