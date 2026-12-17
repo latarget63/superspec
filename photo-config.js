@@ -1,3 +1,4 @@
+import {buildPhotoGarage} from './photo-garage.js?v=0.10.0';
 import {drawExteriorMask} from './photo-exterior-masks.js?v=0.8.0';
 import {drawPrimaryMask} from './photo-native-mask.js?v=0.8.0';
 import {contours} from './photo-contours.js?v=0.8.0';
@@ -124,8 +125,8 @@ function composeGarage(carCanvas,garage,id){
  vctx.drawImage(garage.mask,0,0);
  const result=newCanvas(w,h),ctx=result.getContext('2d');
  // Remplir sans déformer le décor, en conservant son centre.
- const bg=garage.background,scale=Math.max(w/bg.naturalWidth,h/bg.naturalHeight);
- const bw=bg.naturalWidth*scale,bh=bg.naturalHeight*scale;
+ const bg=garage.background,scale=Math.max(w/(bg.naturalWidth||bg.width),h/(bg.naturalHeight||bg.height));
+ const bw=(bg.naturalWidth||bg.width)*scale,bh=(bg.naturalHeight||bg.height)*scale;
  ctx.drawImage(bg,(w-bw)/2,(h-bh)/2,bw,bh);
  // Ombre de contact : facultative pour le gros plan de roue.
  if(id!=='wheel'){
@@ -139,7 +140,7 @@ function composeGarage(carCanvas,garage,id){
 }
 export function garageAvailable(id){return !!assets.get(id)?.garage;}
 
-export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=097');try{referenceMask=await image(base+'rear-mask.png?v=097');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=null;const garage=await loadGarage(id,w,h);assets.set(id,{photo,w,h,source,mask,badges,garage,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));const rear=assets.get('rear');if(rear?.mask)rear.badges=prepareRearBadges(rear.source,rear.mask,rear.w,rear.h);return assets.size}
+export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=097');try{referenceMask=await image(base+'rear-mask.png?v=097');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=null;let garage=null;try{garage=await loadGarage(id,w,h)||buildPhotoGarage(id,w,h,!!referenceMask);}catch(e){console.warn('Garage fallback',id,e);}assets.set(id,{photo,w,h,source,mask,badges,garage,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));const rear=assets.get('rear');if(rear?.mask)rear.badges=prepareRearBadges(rear.source,rear.mask,rear.w,rear.h);return assets.size}
 export function blueReferenceCount(){return [...assets.values()].filter(a=>a.blue).length}
 export function photoAvailable(id){return assets.has(id)}
 export function photoPaintAvailable(id){return !!assets.get(id)?.mask}
