@@ -95,6 +95,38 @@ backseat:['Places arrière',[-.38,1.12,.15],[-1.05,.65,0],88]
 const interior=new Set(['dash','seats','backseat']);
 let vehiclePoints=sampleVehicle(T,car);const poseCache=new Map();
 const photo=document.createElement('img');photo.className='fixed-photo';photo.alt='Vue sélectionnée de la voiture';stage.append(photo);
+// The displayed photo is a real image: native context menu and a full-size viewer.
+photo.tabIndex=0;
+photo.setAttribute('role','button');
+photo.setAttribute('aria-label','Agrandir la photographie personnalisée');
+photo.title='Cliquer pour agrandir · clic droit pour copier ou enregistrer';
+const viewer=$('photoViewer'), viewerImage=$('viewerImage'), viewerStatus=$('viewerStatus');
+let viewerPNG=null;
+function openPhotoViewer(){
+ if(orbit||split||!photoAvailable(active))return;
+ const url=photoURL(active,s,'image/png');
+ if(!url)return;
+ viewerPNG=url;viewerImage.src=url;
+ viewerImage.alt='Peugeot 206 — '+poses[active][0]+' — '+(interior.has(active)?s.interior:s.paint);
+ $('viewerDownload').href=url;
+ $('viewerDownload').download='superspec-206-'+active+'-'+(interior.has(active)?s.interior:s.paint).replace('#','')+'.png';
+ viewerStatus.textContent='Clic droit ou appui long sur la photo pour accéder aux options du navigateur.';
+ if(!viewer.open)viewer.showModal();
+}
+photo.addEventListener('click',openPhotoViewer);
+photo.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPhotoViewer();}});
+$('viewerClose').onclick=()=>viewer.close();
+viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
+$('viewerCopy').onclick=async()=>{
+ if(!viewerPNG)return;
+ try{
+  if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('Clipboard unavailable');
+  const blobPromise=fetch(viewerPNG).then(r=>r.blob());
+  await navigator.clipboard.write([new ClipboardItem({'image/png':blobPromise})]);
+  viewerStatus.textContent='Image copiée.';
+ }catch(e){viewerStatus.textContent='Copie automatique indisponible : utilisez le clic droit ou le bouton Enregistrer PNG.';}
+};
+viewer.addEventListener('close',()=>{viewerPNG=null;viewerImage.removeAttribute('src');$('viewerDownload').removeAttribute('href');});
 const before=document.createElement('img');before.className='fixed-photo before-photo';before.alt='Configuration précédente';before.hidden=true;stage.append(before);
 const divider=document.createElement('div');divider.className='split-divider';divider.hidden=true;divider.innerHTML='<span>↔</span>';stage.append(divider);
 const slider=document.createElement('input');slider.type='range';slider.min=0;slider.max=100;slider.value=50;slider.className='split-slider';slider.setAttribute('aria-label','Position du comparateur avant après');slider.hidden=true;stage.append(slider);
@@ -108,7 +140,7 @@ function capture(){if(!orbit&&photoAvailable(active))return photoURL(active,s);r
 function refreshGallery(){galleryDirty=true;dirty=true;updateButtons()}
 function renderGallery(){for(const id of Object.keys(poses)){const {im,b}=buttons[id];const url=photoAvailable(id)?photoURL(id,defaults):null;if(url)im.src=url;else im.removeAttribute('src');b.hidden=!url;}galleryDirty=false;updateButtons();}
 const oldApply=apply;apply=function(){oldApply();dirty=true;};
-function setSplit(v){split=v;before.hidden=!v;divider.hidden=!v;slider.hidden=!v;labels.hidden=!v;$('compare').setAttribute('aria-pressed',String(v));dirty=true;}
+function setSplit(v){split=v;photo.tabIndex=!v&&!orbit&&photoAvailable(active)?0:-1;before.hidden=!v;divider.hidden=!v;slider.hidden=!v;labels.hidden=!v;$('compare').setAttribute('aria-pressed',String(v));dirty=true;}
 function setOrbit(v){orbit=v;if(v){setSplit(false);if(interior.has(active)||active==='wheel')active='three';place(active);controls.update()}controls.enabled=v;photo.hidden=v;renderer.domElement.style.visibility=v?'visible':'hidden';$('orbit').setAttribute('aria-pressed',String(v));$('viewHelp').textContent=v?'Glisser pour tourner · molette pour zoomer':'Choisissez une vue · les modifications s’appliquent en direct';dirty=true;updateButtons();updatePhotoControls()}
 $('orbit').onclick=()=>setOrbit(!orbit);
 $('compare').onclick=()=>{if(orbit)setOrbit(false);setSplit(!split)};
@@ -126,7 +158,7 @@ for(const [v,label] of [['architecture','Cour architecturale'],['studio','Studio
 sceneButton.onclick=()=>{sceneMenu.hidden=!sceneMenu.hidden;sceneButton.setAttribute('aria-expanded',String(!sceneMenu.hidden))};$('night').hidden=true;
 
 function updatePhotoControls(){
- document.querySelector('.panel h1').textContent='Peugeot 206';document.querySelector('.panel h1 + p').textContent=orbit?'Studio 3D · modèle de démonstration':'1.4 i · 75 ch · XT · 5 portes';const isPhoto=!orbit&&photoAvailable(active);photo.hidden=orbit||!isPhoto;stage.style.background=(!orbit&&!isPhoto)?'#eee':'';$('compare').disabled=!isPhoto;$('photo').disabled=!orbit&&!isPhoto;
+ document.querySelector('.panel h1').textContent='Peugeot 206';document.querySelector('.panel h1 + p').textContent=orbit?'Studio 3D · modèle de démonstration':'1.4 i · 75 ch · XT · 5 portes';const isPhoto=!orbit&&photoAvailable(active);photo.tabIndex=isPhoto&&!split?0:-1;photo.hidden=orbit||!isPhoto;stage.style.background=(!orbit&&!isPhoto)?'#eee':'';$('compare').disabled=!isPhoto;$('photo').disabled=!orbit&&!isPhoto;
  const badge=document.querySelector('.tag');
  if(isPhoto)badge.textContent='Studio photo · '+poses[active][0];
  else if(orbit&&real)badge.textContent='Studio 3D · rotation libre';
