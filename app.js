@@ -1,4 +1,4 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.12';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.13';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
