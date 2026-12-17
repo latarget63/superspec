@@ -1,5 +1,5 @@
-import {drawPrimaryMask} from './photo-native-mask.js?v=0.7.11';
-import {contours} from './photo-contours.js?v=0.7.11';
+import {drawPrimaryMask} from './photo-native-mask.js?v=0.7.12';
+import {contours} from './photo-contours.js?v=0.7.12';
 const base='./assets/models/peugeot/206/photos/';
 const ids=['three','wheel','side','rearThree','top','front','rear','dash','seats','backseat'];
 const paintViews=new Set(ids.slice(0,7));const interiors=new Set(ids.slice(7));
