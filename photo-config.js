@@ -1,4 +1,4 @@
-import {contours} from './photo-contours.js?v=0.7.5';
+import {contours} from './photo-contours.js?v=0.7.6';
 const base='./assets/models/peugeot/206/photos/';
 const ids=['three','wheel','side','rearThree','top','front','rear','dash','seats','backseat'];
 const paintViews=new Set(ids.slice(0,7));const interiors=new Set(ids.slice(7));
@@ -14,6 +14,13 @@ x.fill(new Path2D('M 1003 821 Q 1032 818 1040 786 L 1073 638 Q 1088 559 1123 543
 x.fill(new Path2D('M 1144 321 L 1165 326 Q 1180 219 1201 151 Q 1220 113 1245 105 L 1235 96 Q 1203 101 1184 130 Q 1157 202 1144 321 Z'));
 x.fillStyle='black';
 x.fill(new Path2D('M 1196 321 Q 1207 308 1234 304 Q 1239 291 1258 285 Q 1293 272 1321 287 Q 1348 298 1345 320 Q 1344 339 1325 348 L 1253 363 Q 1242 374 1225 367 L 1208 349 Z'));
+// Preserve the black B-pillar and the full mirror silhouette, including bright reflections.
+x.fillStyle='black';
+x.fill(new Path2D('M 1268 110 Q 1282 111 1293 120 Q 1315 153 1332 203 L 1356 285 L 1341 299 L 1324 282 Q 1300 178 1268 110 Z'));
+x.fill(new Path2D('M 1191 322 Q 1204 309 1225 306 Q 1236 281 1267 277 Q 1307 270 1332 290 Q 1352 306 1348 328 Q 1346 345 1326 352 L 1248 369 Q 1229 377 1216 365 Z'));
+// Restore painted narrow strip below the mirror without covering its base.
+x.fillStyle='white';
+x.fill(new Path2D('M 1217 370 Q 1230 377 1248 372 L 1251 376 Q 1230 384 1218 375 Z'));
 }x.restore();}const m=x.getImageData(0,0,w,h);for(let i=0;i<m.data.length;i+=4){const r=src.data[i],g=src.data[i+1],b=src.data[i+2],l=.2126*r+.7152*g+.0722*b;if(interiors.has(id)){const blue=b-r,blueGreen=b-g;const alpha=Math.max(0,Math.min(1,(blue-8)/18,(blueGreen-4)/13,(l-15)/20));m.data[i]=Math.round(255*alpha);}else{const neutral=Math.max(0,Math.min(1,(55-(Math.max(r,g,b)-Math.min(r,g,b)))/25));const light=Math.max(0,Math.min(1,(l-33)/35));m.data[i]=Math.round(m.data[i]*neutral*light);}}return m}
 export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{const photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=makeMask(id,w,h,source);assets.set(id,{photo,w,h,source,mask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
 export function photoAvailable(id){return assets.has(id)}
