@@ -1,4 +1,4 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.1';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.2';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
@@ -35,7 +35,7 @@ let lastRimCount;function rebuildSpokes(count){if(count===lastRimCount)return;la
 const groups=[
 ['Couleurs extérieures',[['paint','Couleur carrosserie','color',['#315c91','#efefef','#202124','#ad2434','#315d46','#a8a9ae','#c9a15b']],['finish','Finition','select',[['metal','Métallisée'],['gloss','Brillante'],['matte','Mate'],['satin','Satinée']]]]],
 ['Jantes et pneumatiques',[['wheel','Couleur jantes','color',['#b8bbc0','#202124','#967748','#eee9db']],['rim','Style de jantes','select',[['5','5 branches'],['8','8 branches'],['12','Multibranches']]],['tyre','Épaisseur du pneu','range',[.07,.15,.01]],['ride','Hauteur de caisse','range',[-.10,.10,.01]]]],
-['Couleurs et matières intérieures',[['interior','Sellerie','color',['#a77955','#202124','#d8c9b3','#9b3335']],['material','Matière (simulation)','select',[['cuir','Cuir'],['tissu','Tissu'],['alcantara','Alcantara']]]]],
+['Couleurs et matières intérieures',[['interior','Sellerie','color',['#263b60','#a77955','#202124','#d8c9b3','#9b3335']],['material','Matière (simulation)','select',[['cuir','Cuir'],['tissu','Tissu'],['alcantara','Alcantara']]]]],
 ['Extérieur',[['trim','Garnitures','color',['#222222','#888888','#d9d9d9']],['spoiler','Becquet','check']]],
 ['Éclairage et vitrage',[['lamp','Teinte optiques','color',['#e8f4ff','#fff1b0','#bcd9ff']],['glass','Opacité vitrage','range',[.05,.85,.05]]]],
 ['Environnement',[['scene','Décor studio','select',[['architecture','Cour architecturale'],['studio','Studio clair'],['dark','Studio sombre'],['warm','Studio chaud']]]]]
@@ -133,14 +133,14 @@ function updatePhotoControls(){
  else badge.textContent='Photographies manquantes — vérifier le dossier photos';
  for(const d of document.querySelectorAll('#options details')){
  const title=d.querySelector('summary').textContent;
- if(!orbit){d.hidden=!isPhoto||title!=='Couleurs extérieures';d.dataset.available=String(isPhoto&&title==='Couleurs extérieures')}
+ if(!orbit){const expected=interior.has(active)?'Couleurs et matières intérieures':'Couleurs extérieures';d.hidden=!isPhoto||title!==expected;d.dataset.available=String(isPhoto&&title===expected);if(!d.hidden)d.open=true;}
  else if(real){d.dataset.available=String(['Couleurs extérieures','Jantes et pneumatiques','Couleurs et matières intérieures','Environnement'].includes(title));d.hidden=d.dataset.available==='false'}
  }
- const paintGroup=[...document.querySelectorAll('#options details')].find(d=>d.querySelector('summary').textContent==='Couleurs extérieures');
+ const mat=document.querySelector('[aria-label="Matière (simulation)"]');if(mat)mat.closest('.field').hidden=!orbit;const paintGroup=[...document.querySelectorAll('#options details')].find(d=>d.querySelector('summary').textContent==='Couleurs extérieures');
  if(paintGroup)for(const el of paintGroup.querySelectorAll('button,input,select'))el.disabled=isPhoto&&!photoPaintAvailable(active);
- $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?'Photo personnalisable · recoloration expérimentale':'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Photographies indisponibles : ajouter les fichiers dans le dossier photos.';
+ $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?(interior.has(active)?'Couleur des garnitures bleues et de la sellerie':'Peinture personnalisable · contours révisés'):'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Photographies indisponibles : ajouter les fichiers dans le dossier photos.';
  const note=document.querySelector('.panel .notice');
- if(isPhoto)note.textContent='Vues reconstituées d’une 206 cinq portes d’origine. Masques de peinture expérimentaux. La vue 360° utilise un modèle tuning différent.';
+ if(isPhoto)note.textContent='Vues reconstituées d’une 206 cinq portes. Contours de peinture révisés, personnalisation des tissus bleus. La vue 360° utilise un modèle tuning différent.';
  else if(real){note.textContent='Modèle 3D Alvier — CC BY 4.0. ';const link=document.createElement('a');link.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';link.textContent='Source du modèle';note.append(link);}
  const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=!orbit;
 }
