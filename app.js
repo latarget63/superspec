@@ -1,11 +1,11 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL} from './photo-config.js?v=0.7.14';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL,blueReferenceCount} from './photo-config.js?v=0.8.0';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const $=id=>document.getElementById(id);
-const defaults={paint:'#a8a9ae',finish:'metal',realism:100,clearcoatPhoto:80,wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#263b60',material:'tissu'};
+const defaults={paint:'#315c91',finish:'metal',realism:100,clearcoatPhoto:80,wheel:'#b8bbc0',rim:'5',ride:0,tyre:0.12,glass:0.25,trim:'#222222',lamp:'#e8f4ff',spoiler:false,scene:'architecture',interior:'#263b60',material:'tissu'};
 let s={...defaults}, comparing=false, night=false;
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(36,1,.1,100);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
@@ -140,7 +140,7 @@ function updatePhotoControls(){
  if(paintGroup)for(const el of paintGroup.querySelectorAll('button,input,select'))el.disabled=isPhoto&&!photoPaintAvailable(active);
  $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?(interior.has(active)?'Couleur des garnitures bleues et de la sellerie':'Peinture personnalisable · réalisme réglable'):'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Photographies indisponibles : ajouter les fichiers dans le dossier photos.';
  const note=document.querySelector('.panel .notice');
- if(isPhoto)note.textContent='Vues reconstituées d’une 206 cinq portes. Simulation des reflets et de la peinture réglable, personnalisation des tissus bleus. La vue 360° utilise un modèle tuning différent.';
+ if(isPhoto)note.textContent='Références bleues photoréalistes : '+blueReferenceCount()+'/7 chargées. Si des fichiers manquent, les anciennes vues restent disponibles. La vue 360° utilise un modèle tuning différent.';
  else if(real){note.textContent='Modèle 3D Alvier — CC BY 4.0. ';const link=document.createElement('a');link.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';link.textContent='Source du modèle';note.append(link);}
  const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=!orbit;
 }
