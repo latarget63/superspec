@@ -32,51 +32,54 @@ function refineBlueMask(mask,source,w,h){
 }
 
 
-// Rear only: contours traced in the 1408 x 1056 display coordinates of rear.webp.
-// Rebuild the paint around the lamps from source chroma; preserve dark seals and badges.
+// Rear: independent silhouette in the exact reference-photo coordinate system.
+// No inferred lettering or global contrast threshold on painted panels.
 function refineRearMask(mask,source,w,h){
  const c=document.createElement('canvas');c.width=w;c.height=h;
  const x=c.getContext('2d');x.scale(w/1408,h/1056);
  x.fillStyle='white';
- // Local recovery zones, bounded by the outer painted body.
- for(const path of [
- 'M 331 528 L 374 541 Q 415 551 428 610 L 435 661 L 381 674 L 296 654 Q 290 623 299 593 Q 307 553 331 528 Z',
- 'M 1110 484 Q 1138 506 1157 520 Q 1187 538 1197 588 L 1202 636 L 1131 661 L 1073 660 L 1077 593 Q 1080 553 1110 537 Z'
- ])x.fill(new Path2D(path));
- const zone=x.getImageData(0,0,w,h).data;
- x.clearRect(0,0,1408,1056);
- // Tight outlines of individual raised letters, traced in source coordinates.
- for(const path of [
- 'M409 688 L425 688 Q429 689 429 694 Q429 699 423 699 L415 699 L415 704 L409 704 Z M415 692 L415 696 L423 696 L424 694 L423 692 Z',
- 'M429 689 L445 689 L445 692 L434 692 L434 694 L444 694 L444 697 L434 697 L434 700 L445 700 L445 704 L429 704 Z',
- 'M446 689 L451 689 L451 698 Q455 703 461 698 L461 689 L466 689 L466 699 Q465 705 456 705 Q447 705 446 699 Z',
- 'M486 690 L478 689 Q466 689 466 697 Q466 705 478 705 L486 703 L486 695 L476 695 L476 698 L481 698 L481 701 Q472 703 471 697 Q472 692 486 693 Z',
- 'M487 689 L502 689 L502 692 L492 692 L492 695 L501 695 L501 698 L492 698 L492 701 L502 701 L502 704 L487 704 Z',
- 'M503 696 Q503 688 513 688 Q523 688 523 696 Q523 705 513 705 Q503 705 503 696 Z M508 696 Q508 701 513 701 Q518 701 518 696 Q518 692 513 692 Q508 692 508 696 Z',
- 'M522 688 L534 688 L533 692 L530 692 L529 704 L525 704 L526 692 L521 692 Z',
- 'M1032 690 Q1040 680 1047 683 Q1052 686 1045 691 L1038 696 L1048 696 L1045 700 L1030 700 L1030 697 L1042 688 Q1044 684 1037 690 Z',
- 'M1049 691 Q1054 681 1063 683 Q1069 686 1063 695 Q1059 702 1052 700 Q1046 698 1049 691 Z M1054 691 Q1050 698 1055 697 Q1060 696 1063 688 Q1063 684 1059 687 Z',
- 'M1084 683 Q1075 680 1068 689 Q1062 699 1072 700 Q1082 701 1086 691 Q1087 686 1078 687 L1075 689 Q1079 684 1083 686 Z M1072 694 Q1075 690 1079 691 Q1082 694 1076 697 Q1071 698 1072 694 Z'
- ])x.fill(new Path2D(path),'evenodd');
- const badge=x.getImageData(0,0,w,h).data;
- const m=mask.data,s=source.data,clamp=v=>Math.max(0,Math.min(1,v));
+ // Continuous painted shell, including narrow strips beside both tail lamps.
+ x.fill(new Path2D('M 332 527 Q 360 491 387 441 Q 426 349 462 307 Q 489 270 550 261 Q 734 251 903 260 Q 978 265 1008 297 Q 1048 342 1083 417 Q 1115 479 1158 517 Q 1198 555 1201 611 L 1205 694 Q 1214 710 1215 743 Q 1214 813 1202 863 Q 1197 902 1160 909 Q 1070 925 958 921 L 553 938 Q 419 941 338 925 Q 306 918 295 888 Q 281 845 282 773 Q 278 739 291 708 L 296 615 Q 294 566 332 527 Z'));
+ x.globalCompositeOperation='destination-out';
+ for(const d of [
+ 'M 384 474 Q 402 402 438 336 Q 452 316 477 312 Q 710 293 988 310 Q 1020 318 1040 355 Q 1091 431 1108 476 Q 1108 505 1045 510 Q 790 522 488 515 Q 405 513 384 486 Z',
+ 'M 665 283 Q 669 280 681 280 L 801 280 Q 812 280 813 289 Q 813 298 800 299 L 678 299 Q 664 299 665 283 Z',
+ 'M 332 528 Q 357 537 391 552 Q 415 564 422 599 Q 431 626 430 650 Q 429 663 413 662 Q 365 659 332 647 Q 304 636 298 615 Q 295 594 305 566 Q 315 542 332 528 Z',
+ 'M 1157 518 Q 1180 534 1193 569 Q 1203 596 1197 614 Q 1191 634 1156 642 Q 1119 650 1097 652 Q 1083 653 1084 639 Q 1087 599 1101 564 Q 1111 538 1157 518 Z',
+ 'M 534 621 Q 536 600 573 599 L 731 596 Q 745 583 760 584 Q 778 583 790 594 L 944 595 Q 978 597 983 619 Q 976 625 942 625 L 551 627 Z',
+ 'M 591 629 Q 591 625 596 625 L 925 623 Q 929 624 929 629 L 929 695 Q 928 701 922 701 L 597 702 Q 591 702 591 696 Z',
+ 'M 291 710 Q 350 715 394 731 Q 723 743 1109 718 Q 1165 704 1205 696 Q 1220 718 1215 752 Q 1209 773 1174 780 Q 1022 801 721 801 Q 444 806 327 797 Q 289 791 282 769 Q 278 742 291 710 Z',
+ 'M 711 832 Q 725 819 762 820 Q 802 818 812 830 Q 823 843 799 852 Q 764 867 732 853 Q 705 844 711 832 Z',
+ 'M 463 938 Q 461 903 495 902 Q 529 897 542 927 L 544 947 Z',
+ 'M 1072 843 Q 1082 838 1098 842 Q 1110 848 1104 861 Q 1095 870 1080 863 Q 1066 858 1072 843 Z'
+ ])x.fill(new Path2D(d));
+ const shape=x.getImageData(0,0,w,h).data;
+ const m=mask.data,s=source.data;
+ const clamp=v=>Math.max(0,Math.min(1,v));
  for(let j=0;j<w*h;j++){
  const i=j*4,X=(j%w)*1408/w,Y=Math.floor(j/w)*1056/h;
  const r=s[i],g=s[i+1],b=s[i+2],l=.2126*r+.7152*g+.0722*b;
- const red=r-Math.max(g,b),neutral=Math.max(r,g,b)-Math.min(r,g,b);
- // Recover silver only inside local lamp zones, and reject red lenses.
- if(zone[i+3])m[i]=Math.max(m[i],Math.round(zone[i+3]*clamp((l-65)/40)*clamp((30-red)/20)*clamp((48-neutral)/24)));
- if(zone[i+3])m[i]=Math.round(m[i]*clamp((30-red)/20)*clamp((l-28)/25));
- // The original mask must not recolor the black glass perimeter or handle.
- if(Y<530|| (X>530&&X<986&&Y>580&&Y<630))m[i]=Math.round(m[i]*clamp((l-45)/40)*clamp((50-neutral)/28));
- // Badge exclusions are drawn once from the source photo, not inferred from contrast.
- if(badge[i+3])m[i]=Math.round(255-badge[i+3]);
- else if(((X>=404&&X<=535)||(X>=1027&&X<=1090))&&Y>=679&&Y<=708)m[i]=255;
+ const red=r-Math.max(g,b);
+ let a=shape[i+3]/255;
+ // Source colour rejects red lamp pixels even if their outline is slightly irregular.
+ if(Y>275&&Y<870&&red>18)a*=clamp((40-red)/22);
+ // Preserve actual badge pixels by a tightly bounded local luminance segmentation.
+ // The paint behind the lettering is estimated from nearby rows, not a synthetic font.
+ if(((X>=408&&X<=533&&Y>=686&&Y<=707)||(X>=1029&&X<=1088&&Y>=680&&Y<=703))){
+ const stride=w*4,dy=Math.max(2,Math.round(13*h/1056));
+ const u=i-dy*stride,v=i+dy*stride;
+ const bg=(.2126*(s[u]+s[v])+.7152*(s[u+1]+s[v+1])+.0722*(s[u+2]+s[v+2]))/2;
+ const delta=bg-l;
+ a*=1-clamp((delta-9)/20);
+ }
+ // Dark seams remain natural; do not allow paint onto deep black boundaries.
+ if(Y<530||X<320||X>1180)a*=clamp((l-24)/28);
+ m[i]=Math.round(255*a);m[i+1]=m[i];m[i+2]=m[i];m[i+3]=255;
  }
  return mask;
 }
 
-export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=084');try{referenceMask=await image(base+'rear-mask.png?v=084');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);assets.set(id,{photo,w,h,source,mask,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
+export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=094');try{referenceMask=await image(base+'rear-mask.png?v=094');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);assets.set(id,{photo,w,h,source,mask,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
 export function blueReferenceCount(){return [...assets.values()].filter(a=>a.blue).length}
 export function photoAvailable(id){return assets.has(id)}
 export function photoPaintAvailable(id){return !!assets.get(id)?.mask}
