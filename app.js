@@ -102,11 +102,11 @@ const labels=document.createElement('div');labels.className='split-labels';label
 function moveSplit(){before.style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)';divider.style.left=slider.value+'%'}slider.oninput=moveSplit;moveSplit();
 const buttons={};gallery.replaceChildren();
 for(const [id,p] of Object.entries(poses)){const b=document.createElement('button');b.type='button';b.title=p[0];b.setAttribute('aria-label',p[0]);const im=document.createElement('img');im.alt='';const label=document.createElement('span');label.textContent=p[0];b.append(im,label);b.onclick=()=>{active=id;setOrbit(false);dirty=true;updateButtons();updatePhotoControls()};gallery.append(b);buttons[id]={b,im}}
-function updateButtons(){for(const [id,{b}] of Object.entries(buttons)){b.setAttribute('aria-pressed',String(!orbit&&id===active));b.disabled=interior.has(id)&&!real&&!photoAvailable(id)}}
+function updateButtons(){for(const [id,{b}] of Object.entries(buttons)){b.setAttribute('aria-pressed',String(!orbit&&id===active));b.disabled=!photoAvailable(id)}}
 function place(id){const [,p,t,f]=poses[id];camera.position.set(...p);camera.fov=f;camera.near=.025;camera.updateProjectionMatrix();controls.target.set(...t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(!interior.has(id)&&id!=='wheel'){const key=id+':'+camera.aspect.toFixed(3);let cached=poseCache.get(key);if(!cached){fitCamera(T,camera,controls.target,vehiclePoints);cached=[camera.position.clone(),controls.target.clone()];poseCache.set(key,cached);}else{camera.position.copy(cached[0]);controls.target.copy(cached[1]);camera.lookAt(controls.target);camera.updateMatrixWorld(true);}}}
 function capture(){if(!orbit&&photoAvailable(active))return photoURL(active,s);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/webp',.94)}
 function refreshGallery(){galleryDirty=true;dirty=true;updateButtons()}
-function renderGallery(){const savedP=camera.position.clone(),savedT=controls.target.clone(),savedF=camera.fov,savedNear=camera.near,savedAspect=camera.aspect,savedSize=renderer.getSize(new T.Vector2()),savedRatio=renderer.getPixelRatio();renderer.setPixelRatio(1);renderer.setSize(220,120,false);camera.aspect=220/120;for(const id of Object.keys(poses)){if(photoAvailable(id)){buttons[id].im.src=photoURL(id,defaults);continue}if(interior.has(id)&&!real)continue;place(id);renderer.render(scene,camera);buttons[id].im.src=renderer.domElement.toDataURL('image/webp',.84)}renderer.setPixelRatio(savedRatio);renderer.setSize(savedSize.x,savedSize.y,false);camera.position.copy(savedP);controls.target.copy(savedT);camera.fov=savedF;camera.near=savedNear;camera.aspect=savedAspect;camera.updateProjectionMatrix();camera.lookAt(savedT);camera.updateMatrixWorld(true);galleryDirty=false;}
+function renderGallery(){for(const id of Object.keys(poses)){const {im,b}=buttons[id];const url=photoAvailable(id)?photoURL(id,defaults):null;if(url)im.src=url;else im.removeAttribute('src');b.hidden=!url;}galleryDirty=false;updateButtons();}
 const oldApply=apply;apply=function(){oldApply();dirty=true;};
 function setSplit(v){split=v;before.hidden=!v;divider.hidden=!v;slider.hidden=!v;labels.hidden=!v;$('compare').setAttribute('aria-pressed',String(v));dirty=true;}
 function setOrbit(v){orbit=v;if(v){setSplit(false);if(interior.has(active)||active==='wheel')active='three';place(active);controls.update()}controls.enabled=v;photo.hidden=v;renderer.domElement.style.visibility=v?'visible':'hidden';$('orbit').setAttribute('aria-pressed',String(v));$('viewHelp').textContent=v?'Glisser pour tourner · molette pour zoomer':'Choisissez une vue · les modifications s’appliquent en direct';dirty=true;updateButtons();updatePhotoControls()}
@@ -117,7 +117,7 @@ const oldLoad=$('load').onclick;$('load').onclick=()=>{previous={...s};oldLoad()
 $('photo').onclick=()=>{if(!orbit)place(active);renderer.render(scene,camera);const a=document.createElement('a');a.href=!orbit&&photoAvailable(active)?photoURL(active,s,'image/png'):renderer.domElement.toDataURL('image/png');a.download='superspec.png';a.click()};
 new ResizeObserver(()=>{poseCache.clear();dirty=true;galleryDirty=true}).observe(stage);
 setOrbit(false);updateButtons();
-renderer.setAnimationLoop(()=>{if(orbit){controls.update();renderer.render(scene,camera);return}if(!dirty&&!galleryDirty)return;place(active);if(split){const current=s;s={...previous,scene:current.scene};try{oldApply();before.src=capture()}finally{s=current;oldApply()}}photo.src=capture();dirty=false;if(galleryDirty){galleryDirty=false;requestAnimationFrame(()=>{if(!orbit)renderGallery();else galleryDirty=true;});}if(split)$('compare').setAttribute('aria-pressed','true')});
+renderer.setAnimationLoop(()=>{if(orbit){controls.update();renderer.render(scene,camera);return}if(!dirty&&!galleryDirty)return;if(!photoAvailable(active)){photo.hidden=true;dirty=false;if(galleryDirty)renderGallery();return;}photo.hidden=false;place(active);if(split){const current=s;s={...previous,scene:current.scene};try{oldApply();before.src=capture()}finally{s=current;oldApply()}}photo.src=capture();dirty=false;if(galleryDirty){galleryDirty=false;requestAnimationFrame(()=>{if(!orbit)renderGallery();else galleryDirty=true;});}if(split)$('compare').setAttribute('aria-pressed','true')});
 
 const toolbar=$('sceneActions');stage.append(toolbar);
 const sceneButton=document.createElement('button');sceneButton.textContent='Ajuster la scène';sceneButton.type='button';sceneButton.setAttribute('aria-expanded','false');toolbar.prepend(sceneButton);
@@ -126,22 +126,22 @@ for(const [v,label] of [['architecture','Cour architecturale'],['studio','Studio
 sceneButton.onclick=()=>{sceneMenu.hidden=!sceneMenu.hidden;sceneButton.setAttribute('aria-expanded',String(!sceneMenu.hidden))};$('night').hidden=true;
 
 function updatePhotoControls(){
- const isPhoto=!orbit&&photoAvailable(active);
+ const isPhoto=!orbit&&photoAvailable(active);photo.hidden=orbit||!isPhoto;stage.style.background=(!orbit&&!isPhoto)?'#eee':'';$('compare').disabled=!isPhoto;$('photo').disabled=!orbit&&!isPhoto;
  const badge=document.querySelector('.tag');
  if(isPhoto)badge.textContent='Peugeot 206 · cinq portes · photo';
  else if(orbit&&real)badge.textContent='360° · modèle tuning distinct';
- else if(real)badge.textContent='Peugeot 206 · rendu 3D Alvier';
+ else badge.textContent='Photographies manquantes — vérifier le dossier photos';
  for(const d of document.querySelectorAll('#options details')){
  const title=d.querySelector('summary').textContent;
- if(isPhoto){d.hidden=title!=='Couleurs extérieures';d.dataset.available=String(title==='Couleurs extérieures')}
+ if(!orbit){d.hidden=!isPhoto||title!=='Couleurs extérieures';d.dataset.available=String(isPhoto&&title==='Couleurs extérieures')}
  else if(real){d.dataset.available=String(['Couleurs extérieures','Jantes et pneumatiques','Couleurs et matières intérieures','Environnement'].includes(title));d.hidden=d.dataset.available==='false'}
  }
  const paintGroup=[...document.querySelectorAll('#options details')].find(d=>d.querySelector('summary').textContent==='Couleurs extérieures');
  if(paintGroup)for(const el of paintGroup.querySelectorAll('button,input,select'))el.disabled=isPhoto&&!photoPaintAvailable(active);
- $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?'Photo personnalisable · recoloration expérimentale':'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Rendu 3D';
+ $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?'Photo personnalisable · recoloration expérimentale':'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Photographies indisponibles : ajouter les fichiers dans le dossier photos.';
  const note=document.querySelector('.panel .notice');
  if(isPhoto)note.textContent='Vues reconstituées d’une 206 cinq portes d’origine. Masques de peinture expérimentaux. La vue 360° utilise un modèle tuning différent.';
  else if(real){note.textContent='Modèle 3D Alvier — CC BY 4.0. ';const link=document.createElement('a');link.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';link.textContent='Source du modèle';note.append(link);}
- const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=isPhoto;
+ const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=!orbit;
 }
-loadPhotos().then(count=>{if(count){refreshGallery();updatePhotoControls()}});
+loadPhotos().then(count=>{if(count&&!photoAvailable(active))active=Object.keys(poses).find(photoAvailable);refreshGallery();updatePhotoControls()});
