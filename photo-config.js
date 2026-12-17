@@ -79,50 +79,47 @@ function refineRearMask(mask,source,w,h){
  return mask;
 }
 
-// Separate silver badge finish: reuse the original photo's raised-letter pixels,
-// not an artificial font, and keep the result independent of body colour.
-function finishRearBadges(source,mask,w,h){
- const src=source.data, m=mask.data, coverage=new Uint8ClampedArray(w*h), silver=new Uint8ClampedArray(w*h);
+// Transfer real chrome lettering from the blue rear-three-quarter photograph.
+// Remove the old lettering from the paint source by interpolation across each small patch.
+function prepareRearBadges(source,mask,w,h){
+ const src=source.data,m=mask.data, donor=assets.get('rearThree');
+ if(!donor||!donor.blue)return null;
+ const layer=document.createElement('canvas');layer.width=w;layer.height=h;
+ const ctx=layer.getContext('2d');const image=ctx.createImageData(w,h),out=image.data;
  const clamp=v=>Math.max(0,Math.min(1,v));
- const lum=i=>.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];
- for(const [x0,y0,x1,y1] of [[408,686,533,707],[1029,680,1088,703]]){
-  for(let y=Math.ceil(y0*h/1056);y<Math.floor(y1*h/1056);y++)for(let x=Math.ceil(x0*w/1408);x<Math.floor(x1*w/1408);x++){
-   const j=y*w+x,i=j*4,l=lum(i),dy=Math.max(2,Math.round(13*h/1056))*w*4;
-   const bg=(lum(i-dy)+lum(i+dy))/2;
-   const deficit=bg-l;
-   // Same segmentation as v0.9.4, but now use it as an independent material mask.
-   const a=clamp((deficit-9)/20);
-   if(a<=0)continue;
-   coverage[j]=Math.round(255*a);
-   // Compress dark reflections and lift the original metal into a bright silver range.
-   silver[j]=Math.round(Math.min(248,Math.max(125,155+l*.38)));
-   // Avoid double blending: the badge material is composited after the body paint.
-   m[i]=255;m[i+1]=255;m[i+2]=255;
+ // Donor coordinates correspond to the 1400x788 rear-three-quarter reference.
+ const pairs=[
+ {from:[745,399,854,423],to:[409,686,533,706]},
+ {from:[1162,376,1202,398],to:[1030,681,1087,702]}
+ ];
+ for(const {from,to} of pairs){
+  const [fx,fy,fr,fb]=from,[tx,ty,tr,tb]=to;
+  const x0=Math.round(tx*w/1408),x1=Math.round(tr*w/1408),y0=Math.round(ty*h/1056),y1=Math.round(tb*h/1056);
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+   const j=y*w+x,i=j*4,t=(y-y0)/Math.max(1,y1-y0-1);
+   const upper=((y0-3)*w+x)*4,lower=((y1+3)*w+x)*4;
+   // Feather only the perimeter of the restored paint patch.
+   const a=clamp(Math.min(x-x0,x1-1-x,y-y0,y1-1-y)/2);
+   for(let k=0;k<3;k++)src[i+k]=src[i+k]*(1-a)+(src[upper+k]*(1-t)+src[lower+k]*t)*a;
+   m[i]=m[i+1]=m[i+2]=255;
+   const dx=Math.round((fx+(fr-fx)*(x-x0)/Math.max(1,x1-x0-1))*donor.w/1400);
+   const dy=Math.round((fy+(fb-fy)*t)*donor.h/788);
+   const di=(dy*donor.w+dx)*4,d=donor.source.data;
+   const r=d[di],g=d[di+1],b=d[di+2],l=.2126*r+.7152*g+.0722*b;
+   // Separate neutral chrome from the blue donor body; keep its actual tonal detail.
+   const alpha=clamp((18-(b-r))/14)*clamp((l-48)/52);
+   out[i]=r;out[i+1]=g;out[i+2]=b;out[i+3]=Math.round(255*alpha*a);
   }
  }
- return {coverage,silver};
+ ctx.putImageData(image,0,0);return layer;
 }
-function overlayRearBadges(ctx,a){
- if(!a.badges)return;
- const image=ctx.getImageData(0,0,a.w,a.h),d=image.data;
- const {coverage,silver}=a.badges;
- for(let j=0;j<coverage.length;j++){
-  const t=coverage[j]/255;if(!t)continue;
-  const i=j*4,v=silver[j];
-  d[i]=d[i]*(1-t)+v*t;
-  d[i+1]=d[i+1]*(1-t)+Math.min(255,v+1)*t;
-  d[i+2]=d[i+2]*(1-t)+Math.min(255,v+3)*t;
- }
- ctx.putImageData(image,0,0);
-}
-
-export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=095');try{referenceMask=await image(base+'rear-mask.png?v=095');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=id==='rear'&&mask?finishRearBadges(source,mask,w,h):null;assets.set(id,{photo,w,h,source,mask,badges,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));return assets.size}
+export async function loadPhotos(){await Promise.all(ids.map(async id=>{try{let photo,referenceMask; if(id==='rear'){photo=await image(base+'rear.webp?v=096');try{referenceMask=await image(base+'rear-mask.png?v=096');if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Rear mask dimensions mismatch');}catch(e){referenceMask=null;console.warn('Rear mask unavailable',e);}}else if(paintViews.has(id)){try{[photo,referenceMask]=await Promise.all([image(base+id+'-blue.webp?v=080'),image(base+id+'-mask.png?v=080')]);if(photo.naturalWidth!==referenceMask.naturalWidth||photo.naturalHeight!==referenceMask.naturalHeight)throw Error('Mask dimensions mismatch');}catch(e){photo=null;referenceMask=null;}}if(!photo)photo=await image(base+id+'.webp?v=072');const w=photo.naturalWidth,h=photo.naturalHeight;const source=pixels(photo,w,h);const mask=id==='rear'?(referenceMask?refineRearMask(pixels(referenceMask,w,h),source,w,h):null):referenceMask?refineBlueMask(pixels(referenceMask,w,h),source,w,h):makeMask(id,w,h,source);const badges=null;assets.set(id,{photo,w,h,source,mask,badges,blue:id!=='rear'&&!!referenceMask,cache:new Map()})}catch(e){console.warn('Photo unavailable',id,e)}}));const rear=assets.get('rear');if(rear?.mask)rear.badges=prepareRearBadges(rear.source,rear.mask,rear.w,rear.h);return assets.size}
 export function blueReferenceCount(){return [...assets.values()].filter(a=>a.blue).length}
 export function photoAvailable(id){return assets.has(id)}
 export function photoPaintAvailable(id){return !!assets.get(id)?.mask}
 export function photoURL(id,state,format='image/webp'){const a=assets.get(id);if(!a)return null;const inside=interiors.has(id),original=inside?'#263b60':a.blue?'#315c91':'#a8a9ae';const hex=(inside?state.interior:state.paint)||original,finish=inside?'matte':state.finish||'metal';const realism=inside?0:Math.max(0,Math.min(1,Number(state.realism??100)/100));const coat=inside?0:Math.max(0,Math.min(1,Number(state.clearcoatPhoto??80)/100));const key=hex+':'+finish+':'+realism+':'+coat+':'+format;if(a.cache.has(key))return a.cache.get(key);
 const c=document.createElement('canvas');c.width=a.w;c.height=a.h;const ctx=c.getContext('2d');ctx.drawImage(a.photo,0,0);
-if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(hex.toLowerCase()!==original||(!inside&&finish!=='metal'))){
+if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(a.badges||hex.toLowerCase()!==original||(!inside&&finish!=='metal'))){
  const src=a.source.data,mask=a.mask.data,result=ctx.createImageData(a.w,a.h),out=result.data;
  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),rgbLin=rgb.map(linear),ref=linear(178),spec=({metal:.22,gloss:.38,satin:.12,matte:.035}[finish]??.65);
  const blueRef=[49,92,145].map(linear),finishScale=({metal:1,gloss:1.13,satin:.65,matte:.32}[finish]??1);
@@ -131,4 +128,4 @@ if(a.mask&&/^#[0-9a-f]{6}$/i.test(hex)&&(hex.toLowerCase()!==original||(!inside&
 const l=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];const shade=Math.max(.12,l/(inside?65:178));const reflection=(inside?0:Math.max(0,(l-182)/73))*({metal:.48,gloss:.60,satin:.24,matte:.12}[finish]??.48);const contrast=finish==='matte'?.78:finish==='satin'?.9:1;
  const y=linear(l),illum=Math.pow(Math.max(.015,y/ref),finish==='matte'?.88:1+coat*.38),highlight=Math.pow(Math.max(0,(y-ref)/(1-ref)),2);const glossFactor=({metal:1,gloss:1.2,satin:.35,matte:.08}[finish]??1);const reflected=coat*glossFactor*.27*Math.pow(Math.max(0,Math.min(1,(l-155)/100)),2.3);for(let k=0;k<3;k++){const legacy=rgb[k]*Math.pow(shade,contrast)+(255-rgb[k])*reflection;const detail=(linear(src[i+k])-y)*.035;const natural=srgb(Math.min(1,rgbLin[k]*illum*(1-reflected)+(1-rgbLin[k])*highlight*spec+reflected*(.65+.35*linear(src[i+k]))+detail));const v=legacy*(1-realism)+natural*realism;out[i+k]=src[i+k]*(1-alpha)+Math.max(0,Math.min(255,v))*alpha}out[i+3]=255}
  ctx.putImageData(result,0,0);
-}if(id==='rear')overlayRearBadges(ctx,a);const url=c.toDataURL(format,.91);if(a.cache.size>=8)a.cache.delete(a.cache.keys().next().value);a.cache.set(key,url);return url}
+}if(id==='rear'&&a.badges)ctx.drawImage(a.badges,0,0);const url=c.toDataURL(format,.91);if(a.cache.size>=8)a.cache.delete(a.cache.keys().next().value);a.cache.set(key,url);return url}
