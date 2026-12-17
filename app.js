@@ -1,4 +1,4 @@
-import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL,blueReferenceCount} from './photo-config.js?v=0.8.1';
+import {loadPhotos,photoAvailable,photoPaintAvailable,photoURL,blueReferenceCount} from './photo-config.js?v=0.8.2';
 import {createStudio,sampleVehicle,fitCamera} from './premium.js?v=0.5.0';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
@@ -103,7 +103,7 @@ function moveSplit(){before.style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)
 const buttons={};gallery.replaceChildren();
 for(const [id,p] of Object.entries(poses)){const b=document.createElement('button');b.type='button';b.title=p[0];b.setAttribute('aria-label',p[0]);const im=document.createElement('img');im.alt='';const label=document.createElement('span');label.textContent=p[0];b.append(im,label);b.onclick=()=>{active=id;setOrbit(false);dirty=true;updateButtons();updatePhotoControls()};gallery.append(b);buttons[id]={b,im}}
 function updateButtons(){for(const [id,{b}] of Object.entries(buttons)){b.setAttribute('aria-pressed',String(!orbit&&id===active));b.disabled=!photoAvailable(id)}}
-function place(id){const [,p,t,f]=poses[id];camera.position.set(...p);camera.fov=f;camera.near=.025;camera.updateProjectionMatrix();controls.target.set(...t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(!interior.has(id)&&id!=='wheel'){const key=id+':'+camera.aspect.toFixed(3);let cached=poseCache.get(key);if(!cached){fitCamera(T,camera,controls.target,vehiclePoints);cached=[camera.position.clone(),controls.target.clone()];poseCache.set(key,cached);}else{camera.position.copy(cached[0]);controls.target.copy(cached[1]);camera.lookAt(controls.target);camera.updateMatrixWorld(true);}}}
+function place(id){photo.style.objectFit=before.style.objectFit=id==='rear'?'contain':'';const [,p,t,f]=poses[id];camera.position.set(...p);camera.fov=f;camera.near=.025;camera.updateProjectionMatrix();controls.target.set(...t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(!interior.has(id)&&id!=='wheel'){const key=id+':'+camera.aspect.toFixed(3);let cached=poseCache.get(key);if(!cached){fitCamera(T,camera,controls.target,vehiclePoints);cached=[camera.position.clone(),controls.target.clone()];poseCache.set(key,cached);}else{camera.position.copy(cached[0]);controls.target.copy(cached[1]);camera.lookAt(controls.target);camera.updateMatrixWorld(true);}}}
 function capture(){if(!orbit&&photoAvailable(active))return photoURL(active,s);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/webp',.94)}
 function refreshGallery(){galleryDirty=true;dirty=true;updateButtons()}
 function renderGallery(){for(const id of Object.keys(poses)){const {im,b}=buttons[id];const url=photoAvailable(id)?photoURL(id,defaults):null;if(url)im.src=url;else im.removeAttribute('src');b.hidden=!url;}galleryDirty=false;updateButtons();}
@@ -140,7 +140,7 @@ function updatePhotoControls(){
  if(paintGroup)for(const el of paintGroup.querySelectorAll('button,input,select'))el.disabled=isPhoto&&!photoPaintAvailable(active);
  $('viewHelp').textContent=isPhoto?(photoPaintAvailable(active)?(interior.has(active)?'Couleur des garnitures bleues et de la sellerie':'Peinture personnalisable · réalisme réglable'):'Photo de référence · personnalisation à venir'):orbit?'Rotation libre · modèle tuning différent des photos':'Photographies indisponibles : ajouter les fichiers dans le dossier photos.';
  const note=document.querySelector('.panel .notice');
- if(isPhoto)note.textContent='Références bleues photoréalistes : '+blueReferenceCount()+'/7 chargées. Si des fichiers manquent, les anciennes vues restent disponibles. La vue 360° utilise un modèle tuning différent.';
+ if(isPhoto)note.textContent='Références bleues photoréalistes : '+blueReferenceCount()+'/6 chargées · face arrière : '+(photoPaintAvailable('rear')?'photo originale personnalisable':'masque indisponible')+'. La vue 360° utilise un modèle tuning différent.';
  else if(real){note.textContent='Modèle 3D Alvier — CC BY 4.0. ';const link=document.createElement('a');link.href='https://sketchfab.com/3d-models/peugeot-206-dc25a117378545e7a804c8594aa86938';link.textContent='Source du modèle';note.append(link);}
  const sceneAction=document.querySelector('#sceneActions button:first-child');if(sceneAction&&sceneAction.textContent==='Ajuster la scène')sceneAction.disabled=!orbit;
 }
