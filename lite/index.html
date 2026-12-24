@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>SuperSpec • Conduite Lite</title>
+    <script type="module" crossorigin src="./assets/index-CByZ3Y4H.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BwpXrvxs.css">
+  </head>
+  <body>
+    <main id="stage"></main>
+    <section id="hud" hidden>
+      <nav aria-label="Conduite">
+        <button id="quit">× &nbsp; Quitter</button
+        ><button id="view">◉ &nbsp; Vue</button
+        ><button id="gear">Boîte auto</button><button id="map">Plan</button
+        ><button id="power">177 ch</button> <button id="radio">Radio</button
+        ><button id="mute" aria-label="Couper ou rétablir le son">Son</button
+        ><button
+          id="reset"
+          title="Replacer la voiture"
+          aria-label="Réinitialiser"
+        >
+          ↺</button
+        ><button id="help" aria-label="Aide">?</button
+        ><button id="controls">Commandes</button>
+      </nav>
+      <aside id="music" hidden>
+        <label
+          >Radio locale · fichier audio<input
+            type="file"
+            id="track"
+            accept="audio/*" /></label
+        ><label
+          >Volume
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step=".01"
+            value=".4"
+            id="volume" /></label
+        ><button id="play">Lecture / pause</button
+        ><span id="station">Choisir un fichier</span>
+      </aside>
+      <aside id="tips" hidden>
+        <strong>SuperSpec · 206 RC</strong>
+        <p>
+          ZQSD ou flèches pour conduire. Maintiens ↓ à l'arrêt en boîte auto
+          pour reculer.
+        </p>
+        <p>
+          Espace active le frein à main. En manuel, E monte un rapport, R
+          descend jusqu'à la marche arrière à l'arrêt.
+        </p>
+        <p>
+          Vue alterne cockpit, capot et poursuite. Plan agrandit la carte.
+          Commandes affiche les touches tactiles. Radio lit un fichier de ton
+          appareil.
+        </p>
+      </aside>
+      <div id="location">
+        <div id="disk">
+          <canvas width="960" height="960" id="chart"></canvas><i></i>
+        </div>
+        <b>Route du Stade</b>
+      </div>
+      <div id="meter">
+        <strong id="speed">0</strong> km/h <b id="ratio">1</b>
+      </div>
+      <footer hidden>
+        <button data-key="left">←</button><button data-key="right">→</button
+        ><button id="less">−</button><button id="more">+</button
+        ><button data-key="hand">Frein</button><button data-key="down">↓</button
+        ><button data-key="up">↑</button>
+      </footer>
+    </section>
+    <section id="intro">
+      <small>SUPERSPEC &nbsp; / &nbsp; CONDUITE LITE 1.0</small>
+      <h1>206 <em>RC</em></h1>
+      <p id="message">Préparation du cockpit…</p>
+      <button hidden id="start">Reprendre la route</button>
+    </section>
+  </body>
+</html>
